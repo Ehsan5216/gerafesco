@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.5';
+var APP_VERSION = '3.3.6';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -525,6 +525,7 @@ async function enqueuePendingGraphRecord(record) {
     id: offlineId,
     offlineId,
     syncStatus: 'pending',
+    syncedAt: '',
     queuedAt: record.queuedAt || new Date().toISOString(),
   };
 
@@ -3951,7 +3952,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.5 called');
+  console.log('resetGraphForm v3.3.6 called');
   
   const safeSet = (id, val) => {
     try {
@@ -6189,6 +6190,28 @@ function getReportRowData(r, idx) {
     if (loc.accuracy) locationStr += ` (دقت: ${Math.round(loc.accuracy)}م)`;
   }
 
+  // محاسبه تاریخ و ساعت همگام‌سازی با سرور کلادفلر (تبدیل به شمسی)
+  let isPendingSync = r.syncStatus === 'pending';
+  let syncedDate = '---';
+  let syncedTime = '---';
+  let syncedDateTimeStr = '---';
+  if (isPendingSync) {
+    syncedDate = 'در انتظار ارسال';
+    syncedTime = 'آفلاین';
+    syncedDateTimeStr = 'در انتظار همگام‌سازی (آفلاین)';
+  } else {
+    const rawSyncedAt = r.syncedAt || r.synced_at || r.createdAt || '';
+    if (rawSyncedAt) {
+      const parsedSyncDate = new Date(rawSyncedAt);
+      if (!isNaN(parsedSyncDate.getTime())) {
+        const jSync = getFormattedJalali(parsedSyncDate);
+        syncedDate = jSync.dateNumStr;
+        syncedTime = jSync.timeStr;
+        syncedDateTimeStr = `${jSync.dateNumStr} ساعت ${jSync.timeStr}`;
+      }
+    }
+  }
+
   return {
     index: idx + 1,
     personnelId,
@@ -6215,6 +6238,10 @@ function getReportRowData(r, idx) {
     dateTimeStr,
     jalaliDate: r.jalaliDate || '---',
     jalaliTime: r.jalaliTime || '---',
+    syncedDate,
+    syncedTime,
+    syncedDateTimeStr,
+    isPendingSync,
     locationStr,
     id: r.id
   };
@@ -6439,6 +6466,12 @@ function renderReportsTable(list) {
       <td class="p-3 whitespace-nowrap border-b border-slate-800">
         <div class="font-bold text-slate-200 text-xs">${escapeHtml(d.jalaliDate)}</div>
         <div class="text-[11px] text-slate-400 font-mono">${escapeHtml(d.jalaliTime)}</div>
+      </td>
+      <td class="p-3 whitespace-nowrap border-b border-slate-800">
+        ${d.isPendingSync
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-950/80 text-amber-300 border border-amber-700/60">در انتظار همگام‌سازی</span>`
+          : `<div class="font-bold text-emerald-400 text-xs">${escapeHtml(d.syncedDate)}</div><div class="text-[11px] text-slate-400 font-mono">${escapeHtml(d.syncedTime)}</div>`
+        }
       </td>
       <td class="p-3 font-mono text-[11px] text-slate-400 whitespace-nowrap text-right border-b border-slate-800" dir="ltr">${escapeHtml(d.locationStr)}</td>
       <td class="p-3 text-center whitespace-nowrap sticky left-0 z-10 bg-slate-950/95 border-b border-slate-800 shadow-md">
@@ -6672,11 +6705,13 @@ function showDetailModal(id) {
     ? `<a href="https://www.google.com/maps?q=${record.location.lat},${record.location.lng}" target="_blank" class="text-blue-400 underline font-mono">نمایش روی نقشه (${record.location.lat}, ${record.location.lng})</a>`
     : '<span class="text-slate-500">ثبت نشده</span>';
 
+  const detailMeta = getReportRowData(record, 0);
   content.innerHTML = `
     <div class="space-y-4 text-sm">
-      <div class="grid grid-cols-2 gap-3 bg-slate-900/60 p-3 rounded-xl border border-slate-800">
-        <div><span class="text-slate-400 text-xs">تاریخ و ساعت:</span> <div class="font-bold text-slate-200 mt-1">${record.jalaliFull || record.jalaliDate}</div></div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-900/60 p-3 rounded-xl border border-slate-800">
+        <div><span class="text-slate-400 text-xs">تاریخ و ساعت ثبت:</span> <div class="font-bold text-slate-200 mt-1">${escapeHtml(record.jalaliFull || record.jalaliDate || '---')}</div></div>
         <div><span class="text-slate-400 text-xs">وضعیت همگام‌سازی:</span> <div class="mt-1">${record.syncStatus === 'synced' ? '<span class="text-emerald-400 font-bold">همگام‌شده با سرور</span>' : '<span class="text-amber-400 font-bold">در صف انتظار محلی</span>'}</div></div>
+        <div><span class="text-slate-400 text-xs">زمان همگام‌سازی (کلادفلر):</span> <div class="mt-1 font-mono text-xs font-bold ${detailMeta.isPendingSync ? 'text-amber-400' : 'text-emerald-300'}">${escapeHtml(detailMeta.syncedDateTimeStr)}</div></div>
       </div>
 
       <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800 space-y-2">
@@ -6784,6 +6819,7 @@ function exportToExcel() {
     'همکاران همراه',
     'تصویر تجهیز و محیط کار',
     'زمان و تاریخ ثبت',
+    'زمان و تاریخ همگام‌سازی (کلادفلر)',
     'موقعیت مکانی خودکار'
   ];
 
@@ -6811,6 +6847,7 @@ function exportToExcel() {
       d.colleaguesStr,
       photoStatus,
       d.dateTimeStr,
+      d.syncedDateTimeStr,
       d.locationStr
     ];
   });
@@ -6842,6 +6879,7 @@ function exportToExcel() {
       { wch: 24 },
       { wch: 18 },
       { wch: 22 },
+      { wch: 24 },
       { wch: 24 }
     ];
     const wb = XLSX.utils.book_new();
@@ -6905,6 +6943,7 @@ function printReportsAsPDF() {
         <td style="font-size:9px;">${escapeHtml(d.colleaguesStr)}</td>
         <td style="text-align:center;">${photoText}</td>
         <td style="font-size:9px;">${escapeHtml(d.dateTimeStr)}</td>
+        <td style="font-size:9px;">${escapeHtml(d.syncedDateTimeStr)}</td>
         <td style="font-size:9px; font-family:monospace;" dir="ltr">${escapeHtml(d.locationStr)}</td>
       </tr>
     `;
@@ -6967,6 +7006,7 @@ function printReportsAsPDF() {
             <th>همکاران همراه</th>
             <th style="text-align:center;">تصویر</th>
             <th>زمان و تاریخ ثبت</th>
+            <th>زمان همگام‌سازی (کلادفلر)</th>
             <th>موقعیت مکانی</th>
           </tr>
         </thead>
@@ -8734,7 +8774,9 @@ function setupPWAInstall() {
 
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!refreshing) {
+      let inIframe = false;
+      try { inIframe = window.self !== window.top; } catch (e) { inIframe = true; }
+      if (!refreshing && !inIframe) {
         refreshing = true;
         window.location.reload();
       }

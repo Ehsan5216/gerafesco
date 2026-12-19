@@ -4,7 +4,7 @@
  */
 
 // نسخه سراسری پروژه - با تغییر این متغیر، اپلیکیشن‌های نصب‌شده قدیمی نسخه جدید را شناسایی و ارتقا می‌دهند
-var APP_VERSION = '3.3.5';
+var APP_VERSION = '3.3.6';
 var CACHE_NAME = `automation-graph-pwa-v${APP_VERSION}`;
 var CORE_ASSETS = [
   '/',
@@ -108,7 +108,15 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/@vite') ||
+    url.pathname.startsWith('/@react-refresh') ||
+    url.pathname.startsWith('/@fs') ||
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname === '/__vite_ping'
+  ) return;
 
   // برای صفحات HTML، ناوبری، اسکریپت‌های JS، CSS و داده‌های JSON:
   if (

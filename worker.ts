@@ -623,9 +623,9 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     const requestedId = sStr(body.id || body.offlineId, 80);
     const id = /^graph_[a-zA-Z0-9_-]{6,64}$/.test(requestedId) ? requestedId : makeId('graph');
 
-    const existing = await db.prepare('SELECT id FROM graphs WHERE id = ?').bind(id).first<{ id: string }>();
+    const existing = await db.prepare('SELECT id, synced_at FROM graphs WHERE id = ?').bind(id).first<{ id: string; synced_at: string | null }>();
     if (existing) {
-      return json({ ok: true, id: existing.id, duplicate: true, photos: [] });
+      return json({ ok: true, id: existing.id, duplicate: true, syncedAt: existing.synced_at || now, photos: [] });
     }
 
     const rawPhotos = Array.isArray(body.photos)
@@ -843,7 +843,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     }
 
     await db.batch([graphInsert, ...photoInserts, ...assetUpdateStmts]);
-    return json({ ok: true, id, photos: photoUrls, replacedAssets });
+    return json({ ok: true, id, syncedAt: now, photos: photoUrls, replacedAssets });
   }
 
   if (path.startsWith('/api/graphs/') && method === 'PUT') {
@@ -856,7 +856,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       .prepare(`UPDATE graphs SET report_notes = COALESCE(?, report_notes), sync_status = ?, synced_at = ?, updated_at = ? WHERE id = ?`)
       .bind(body.reportNotes !== undefined ? sStr(body.reportNotes, 3000) : null, 'synced', now, now, id)
       .run();
-    return json({ ok: true, id });
+    return json({ ok: true, id, syncedAt: now });
   }
 
   if (path.startsWith('/api/graphs/') && method === 'DELETE') {
