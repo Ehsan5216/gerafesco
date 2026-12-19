@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.7';
+var APP_VERSION = '3.3.8';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -3960,7 +3960,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.7 called');
+  console.log('resetGraphForm v3.3.8 called');
   
   const safeSet = (id, val) => {
     try {
@@ -6115,6 +6115,29 @@ function findAssetDescriptionByRebuildable(code, asettVal) {
   return '';
 }
 
+function findAssetDescriptionByAsett(asettVal) {
+  const cleanAsett = asettVal !== undefined && asettVal !== null ? String(asettVal).trim() : '';
+  if (!cleanAsett || cleanAsett === '---' || cleanAsett === 'نامشخص') return '';
+
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  const asettNorm = norm(cleanAsett);
+
+  const cloudSt = typeof getCloudState === 'function' ? getCloudState() : null;
+  const assets = (Array.isArray(window.AppState.assetRecords) && window.AppState.assetRecords.length > 0)
+    ? window.AppState.assetRecords
+    : (Array.isArray(cloudSt?.assets) ? cloudSt.assets : []);
+
+  if (assets.length > 0) {
+    const match = assets.find((a) =>
+      norm(a.asset) === asettNorm &&
+      String(a.description || '').trim() !== ''
+    );
+    if (match) return String(match.description).trim();
+  }
+
+  return '';
+}
+
 function resolveTransferPresetDescription(code, transferType, unitName) {
   const upper = String(code || '').trim().toUpperCase();
   if (transferType === 'electronics_lab' || upper === 'AU-0000100') return 'آزمایشگاه الکترونیک';
@@ -6267,6 +6290,30 @@ function getReportRowData(r, idx) {
   const newRebuildableEntries = Array.from(newRebMap.entries()).map(([code, desc]) => ({ code, desc }));
   const oldRebuildable = oldRebuildableEntries.length > 0 ? oldRebuildableEntries.map((e) => e.code).join(' | ') : '---';
   const newRebuildable = newRebuildableEntries.length > 0 ? newRebuildableEntries.map((e) => e.code).join(' | ') : '---';
+
+  // جمع‌آوری توضیحات فارسی یکتا برای نمایش در زیر ASSET ID (ASETT ID)
+  const asettDescList = [];
+  const pushAsettDesc = (desc) => {
+    const clean = desc !== undefined && desc !== null ? String(desc).trim() : '';
+    if (clean && !asettDescList.includes(clean)) asettDescList.push(clean);
+  };
+  oldRebuildableEntries.forEach((e) => {
+    if (e.desc) pushAsettDesc(e.desc);
+  });
+  if (asettDescList.length === 0) {
+    newRebuildableEntries.forEach((e) => {
+      if (e.desc) pushAsettDesc(e.desc);
+    });
+  }
+  if (asettDescList.length === 0 && asett && asett !== '---') {
+    const fallbackAsettDesc = findAssetDescriptionByAsett(asett);
+    if (fallbackAsettDesc) pushAsettDesc(fallbackAsettDesc);
+  }
+  const asettDesc = asettDescList.join(' | ');
+  const asettWithDesc = asettDescList.length > 0
+    ? `${asett} - ${asettDescList.join(' | ')}`
+    : asett;
+
   const oldRebuildableWithDesc = oldRebuildableEntries.length > 0
     ? oldRebuildableEntries.map((e) => (e.desc ? `${e.code} - ${e.desc}` : e.code)).join('\n')
     : '---';
@@ -6343,6 +6390,9 @@ function getReportRowData(r, idx) {
     unit,
     role,
     asett,
+    asettDesc,
+    asettDescList,
+    asettWithDesc,
     rebuildable,
     oldRebuildable,
     newRebuildable,
@@ -6394,6 +6444,7 @@ function applyAdminFilters() {
       const opName = r.operator ? `${r.operator.firstName} ${r.operator.lastName} ${r.operator.personnelId}`.toLowerCase() : '';
       const colleagues = (r.colleagues || []).map(c => typeof c === 'object' && c !== null ? `${c.name} ${c.code}` : c).join(' ').toLowerCase();
       const cond = r.conditionalFields || {};
+      const asettLookup = findAssetDescriptionByAsett(r.asett || '');
       const actDetails = Array.isArray(r.activities)
         ? r.activities.map(a => {
             const c = a.conditionalFields || {};
@@ -6402,7 +6453,7 @@ function applyAdminFilters() {
             return `${a.type || ''} ${a.rebuildable || ''} ${a.rebuildableDesc || ''} ${oldLookup} ${c.oldRebuildable || ''} ${c.oldRebuildableDesc || ''} ${c.newRebuildable || ''} ${c.newRebuildableDesc || ''} ${newLookup} ${c.referenceTool || ''} ${c.footage || ''} ${c.equipmentId || ''} ${c.deviceTag || ''} ${c.transferLabel || ''} ${c.warehouseDescription || ''}`;
           }).join(' ').toLowerCase()
         : `${r.activityType || ''} ${r.rebuildableDesc || ''} ${findAssetDescriptionByRebuildable(cond.oldRebuildable || r.rebuildable || '', r.asett || '')} ${cond.oldRebuildable || ''} ${cond.oldRebuildableDesc || ''} ${cond.newRebuildable || ''} ${cond.newRebuildableDesc || ''} ${cond.newRebuildable ? findAssetDescriptionByRebuildable(cond.newRebuildable, r.asett || '') : ''} ${cond.referenceTool || ''} ${cond.footage || ''} ${cond.equipmentId || ''} ${cond.deviceTag || ''} ${cond.transferLabel || ''} ${cond.warehouseDescription || ''}`.toLowerCase();
-      return notes.includes(search) || asett.includes(search) || rebuild.includes(search) || opName.includes(search) || colleagues.includes(search) || actDetails.includes(search);
+      return notes.includes(search) || asett.includes(search) || asettLookup.toLowerCase().includes(search) || rebuild.includes(search) || opName.includes(search) || colleagues.includes(search) || actDetails.includes(search);
     });
   }
 
@@ -6550,23 +6601,21 @@ function renderReportsTable(list) {
       ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-800/60'
       : 'bg-amber-950/80 text-amber-300 border border-amber-800/60';
 
-    const renderRebuildableCellHtml = (entries, codeColorClass) => {
-      if (!Array.isArray(entries) || entries.length === 0) {
-        return '<span class="font-mono text-xs text-slate-500 whitespace-nowrap">---</span>';
-      }
-      return entries.map((entry, entryIdx) => `
-        <div class="${entryIdx > 0 ? 'mt-1.5 pt-1.5 border-t border-slate-800/70' : ''}">
-          <div class="font-mono text-xs font-bold ${codeColorClass} whitespace-nowrap">${escapeHtml(entry.code)}</div>
-          ${entry.desc ? `<div class="text-[11px] text-slate-300 font-sans font-normal leading-relaxed whitespace-normal break-words mt-0.5">${escapeHtml(entry.desc)}</div>` : ''}
-        </div>
-      `).join('');
-    };
+    const asettCellClass = d.asettDescList.length > 0
+      ? 'min-w-[175px] max-w-[260px] align-top'
+      : 'whitespace-nowrap';
+    const asettCellHtml = `
+      <div class="font-mono text-xs text-amber-400 whitespace-nowrap font-bold">${escapeHtml(d.asett)}</div>
+      ${d.asettDescList.length > 0
+        ? `<div class="text-[11px] text-slate-300 font-sans font-normal leading-relaxed whitespace-normal break-words mt-0.5">${d.asettDescList.map((desc, descIdx) => `<div class="${descIdx > 0 ? 'mt-1 pt-1 border-t border-slate-800/70' : ''}">${escapeHtml(desc)}</div>`).join('')}</div>`
+        : ''}
+    `;
 
-    const oldRebCellClass = d.oldRebuildableEntries.length > 0
-      ? 'min-w-[175px] max-w-[260px] align-top'
+    const oldRebCellClass = d.oldRebuildable !== '---'
+      ? 'font-mono text-xs text-cyan-400 whitespace-nowrap font-bold'
       : 'font-mono text-xs text-slate-500 whitespace-nowrap';
-    const newRebCellClass = d.newRebuildableEntries.length > 0
-      ? 'min-w-[175px] max-w-[260px] align-top'
+    const newRebCellClass = d.newRebuildable !== '---'
+      ? 'font-mono text-xs text-emerald-400 whitespace-nowrap font-bold'
       : 'font-mono text-xs text-slate-500 whitespace-nowrap';
     const transferCellClass = d.transferInfo !== '---'
       ? 'text-xs text-amber-300 font-bold min-w-[160px]'
@@ -6591,9 +6640,9 @@ function renderReportsTable(list) {
       <td class="p-3 whitespace-nowrap text-slate-300 text-xs border-b border-slate-800">${escapeHtml(d.supervision)}</td>
       <td class="p-3 whitespace-nowrap text-slate-300 text-xs border-b border-slate-800">${escapeHtml(d.unit)}</td>
       <td class="p-3 whitespace-nowrap text-slate-400 text-xs border-b border-slate-800">${escapeHtml(d.role)}</td>
-      <td class="p-3 font-mono text-xs text-amber-400 whitespace-nowrap font-bold border-b border-slate-800">${escapeHtml(d.asett)}</td>
-      <td class="p-3 border-b border-slate-800 ${oldRebCellClass}">${renderRebuildableCellHtml(d.oldRebuildableEntries, 'text-cyan-400')}</td>
-      <td class="p-3 border-b border-slate-800 ${newRebCellClass}">${renderRebuildableCellHtml(d.newRebuildableEntries, 'text-emerald-400')}</td>
+      <td class="p-3 border-b border-slate-800 ${asettCellClass}">${asettCellHtml}</td>
+      <td class="p-3 border-b border-slate-800 ${oldRebCellClass}">${escapeHtml(d.oldRebuildable)}</td>
+      <td class="p-3 border-b border-slate-800 ${newRebCellClass}">${escapeHtml(d.newRebuildable)}</td>
       <td class="p-3 border-b border-slate-800 ${transferCellClass}">${escapeHtml(d.transferInfo)}</td>
       <td class="p-3 text-xs min-w-[220px] border-b border-slate-800"><div class="font-bold text-slate-200">${escapeHtml(d.activityFull)}</div></td>
       <td class="p-3 border-b border-slate-800 ${refToolCellClass}">${escapeHtml(d.referenceTool)}</td>
@@ -6877,20 +6926,9 @@ function showDetailModal(id) {
         <div class="pt-2 border-t border-slate-800 space-y-1 text-xs">
           ${(() => {
             const detailRow = getReportRowData(record, 0);
-            const renderDetailRebList = (entries, codeColorClass) => {
-              if (!Array.isArray(entries) || entries.length === 0) {
-                return '<span class="font-mono text-slate-400">---</span>';
-              }
-              return entries.map((e, i) => `
-                <div class="${i > 0 ? 'mt-1 pt-1 border-t border-slate-800/60' : ''}">
-                  <div class="font-mono ${codeColorClass} font-bold">${escapeHtml(e.code)}</div>
-                  ${e.desc ? `<div class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">${escapeHtml(e.desc)}</div>` : ''}
-                </div>
-              `).join('');
-            };
             const extraRows = [];
             if (detailRow.newRebuildable !== '---') {
-              extraRows.push(`<div class="flex justify-between items-start gap-3 py-1.5 border-b border-slate-800/60"><span class="text-slate-400 shrink-0">Rebuildable ID جدید:</span><div class="text-left">${renderDetailRebList(detailRow.newRebuildableEntries, 'text-emerald-300')}</div></div>`);
+              extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">Rebuildable ID جدید:</span><span class="font-mono text-emerald-300 font-bold">${escapeHtml(detailRow.newRebuildable)}</span></div>`);
             }
             if (detailRow.transferInfo !== '---') {
               extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">مقصد / توضیحات انتقال:</span><span class="text-amber-300 font-bold">${escapeHtml(detailRow.transferInfo)}</span></div>`);
@@ -6907,9 +6945,15 @@ function showDetailModal(id) {
             if (detailRow.deviceTag !== '---') {
               extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">تگ تجهیز:</span><span class="font-mono text-blue-300 font-bold">${escapeHtml(detailRow.deviceTag)}</span></div>`);
             }
+            const asettDetailHtml = `
+              <div>
+                <div class="font-mono text-amber-300 font-bold">${escapeHtml(detailRow.asett)}</div>
+                ${detailRow.asettDescList.length > 0 ? `<div class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">${detailRow.asettDescList.map((desc) => escapeHtml(desc)).join('<br>')}</div>` : ''}
+              </div>
+            `;
             return `
-              <div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">کد تجهیز (ASETT ID):</span><span class="font-mono text-slate-200">${escapeHtml(detailRow.asett)}</span></div>
-              <div class="flex justify-between items-start gap-3 py-1.5 border-b border-slate-800/60"><span class="text-slate-400 shrink-0">Rebuildable ID قبلی:</span><div class="text-left">${renderDetailRebList(detailRow.oldRebuildableEntries, 'text-cyan-300')}</div></div>
+              <div class="flex justify-between items-start gap-3 py-1.5 border-b border-slate-800/60"><span class="text-slate-400 shrink-0">کد تجهیز (ASETT ID):</span><div class="text-left">${asettDetailHtml}</div></div>
+              <div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">Rebuildable ID قبلی:</span><span class="font-mono text-cyan-300 font-bold">${escapeHtml(detailRow.oldRebuildable)}</span></div>
               ${extraRows.join('')}
             `;
           })()}
@@ -6988,9 +7032,9 @@ function exportToExcel() {
       d.supervision,
       d.unit,
       d.role,
-      d.asett,
-      d.oldRebuildableWithDesc,
-      d.newRebuildableWithDesc,
+      d.asettWithDesc,
+      d.oldRebuildable,
+      d.newRebuildable,
       d.transferInfo,
       d.activityFull,
       d.referenceTool,
@@ -7020,9 +7064,9 @@ function exportToExcel() {
       { wch: 20 },
       { wch: 18 },
       { wch: 16 },
-      { wch: 14 },
       { wch: 30 },
-      { wch: 30 },
+      { wch: 18 },
+      { wch: 18 },
       { wch: 24 },
       { wch: 35 },
       { wch: 20 },
@@ -7076,15 +7120,10 @@ function printReportsAsPDF() {
   list.forEach((r, idx) => {
     const d = getReportRowData(r, idx);
     const photoText = d.photosList.length > 0 ? `${d.photosList.length} عکس` : '-';
-    const renderPrintReb = (entries) => {
-      if (!Array.isArray(entries) || entries.length === 0) return '<span style="font-family:monospace;">---</span>';
-      return entries.map((e, i) => `
-        <div style="${i > 0 ? 'margin-top:3px; padding-top:3px; border-top:1px dashed #cbd5e1;' : ''}">
-          <div style="font-family:monospace; font-weight:bold;">${escapeHtml(e.code)}</div>
-          ${e.desc ? `<div style="font-size:7.5px; color:#475569; margin-top:1px; line-height:1.35;">${escapeHtml(e.desc)}</div>` : ''}
-        </div>
-      `).join('');
-    };
+    const printAsettHtml = `
+      <div style="font-family:monospace; font-weight:bold;">${escapeHtml(d.asett)}</div>
+      ${d.asettDescList.length > 0 ? `<div style="font-size:7.5px; color:#475569; margin-top:1px; line-height:1.35;">${d.asettDescList.map((desc) => escapeHtml(desc)).join('<br>')}</div>` : ''}
+    `;
     tableRows += `
       <tr>
         <td style="text-align:center;">${d.index}</td>
@@ -7093,9 +7132,9 @@ function printReportsAsPDF() {
         <td>${escapeHtml(d.supervision)}</td>
         <td>${escapeHtml(d.unit)}</td>
         <td>${escapeHtml(d.role)}</td>
-        <td style="font-family:monospace;">${escapeHtml(d.asett)}</td>
-        <td>${renderPrintReb(d.oldRebuildableEntries)}</td>
-        <td>${renderPrintReb(d.newRebuildableEntries)}</td>
+        <td>${printAsettHtml}</td>
+        <td style="font-family:monospace;">${escapeHtml(d.oldRebuildable)}</td>
+        <td style="font-family:monospace;">${escapeHtml(d.newRebuildable)}</td>
         <td>${escapeHtml(d.transferInfo)}</td>
         <td>${escapeHtml(d.activityFull)}</td>
         <td style="font-family:monospace;">${escapeHtml(d.referenceTool)}</td>
