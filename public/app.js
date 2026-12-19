@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.3';
+var APP_VERSION = '3.3.4';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -3951,7 +3951,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.3 called');
+  console.log('resetGraphForm v3.3.4 called');
   
   const safeSet = (id, val) => {
     try {
@@ -6071,24 +6071,46 @@ function getReportRowData(r, idx) {
   const unit = op.unit || '---';
   const role = op.role || '---';
   const asett = r.asett || cond.asett || '---';
-  const rebuildable = r.rebuildable || cond.rebuildable || '---';
+
+  // استخراج تفکیک‌شده تمامی فیلدهای اختصاصی فعالیت‌ها (شامل چند فعالیت در یک رکورد)
+  const oldRebValues = [];
+  const newRebValues = [];
+  const transferValues = [];
+  const refToolValues = [];
+  const footageValues = [];
+  const equipmentIdValues = [];
+  const deviceTagValues = [];
+
+  const pushUnique = (arr, val) => {
+    const clean = val !== undefined && val !== null ? String(val).trim() : '';
+    if (clean && !arr.includes(clean)) arr.push(clean);
+  };
+
+  const collectFromCond = (c, actFallbackReb) => {
+    if (!c) return;
+    if (c.oldRebuildable) pushUnique(oldRebValues, c.oldRebuildable);
+    else if (actFallbackReb) pushUnique(oldRebValues, actFallbackReb);
+    if (c.newRebuildable) pushUnique(newRebValues, c.newRebuildable);
+    if (c.transferredToWarehouse || c.transferLabel || c.warehouseDescription) {
+      const trLabel = c.transferLabel || 'انتقال به انبار';
+      const whDesc = c.warehouseDescription || '';
+      const combined = whDesc && whDesc !== trLabel ? `${trLabel} (${whDesc})` : trLabel;
+      pushUnique(transferValues, combined);
+    }
+    if (c.referenceTool) pushUnique(refToolValues, c.referenceTool);
+    if (c.footage !== undefined && c.footage !== null && String(c.footage).trim() !== '') {
+      pushUnique(footageValues, `${String(c.footage).trim()} متر`);
+    }
+    if (c.equipmentId) pushUnique(equipmentIdValues, c.equipmentId);
+    if (c.deviceTag) pushUnique(deviceTagValues, c.deviceTag);
+  };
 
   let activityFull = '';
   if (Array.isArray(r.activities) && r.activities.length > 0) {
     activityFull = r.activities.map((act, i) => {
-      const parts = [act.type];
       const c = act.conditionalFields || {};
-      if (c.footage) parts.push(`متراژ: ${c.footage}م`);
-      if (c.equipmentId) parts.push(`شناسه تجهیز: ${c.equipmentId}`);
-      if (c.deviceTag) parts.push(`تگ: ${c.deviceTag}`);
-      if (c.referenceTool) parts.push(`مرجع: ${c.referenceTool}`);
-      if (c.newRebuildable) {
-        if (c.transferredToWarehouse) {
-          parts.push(`${c.transferLabel || 'انتقال به انبار'} → ${c.newRebuildable} (${c.warehouseDescription || 'انبارک قسمت'})`);
-        } else {
-          parts.push(`Rebuildable جدید: ${c.newRebuildable}`);
-        }
-      }
+      collectFromCond(c, act.rebuildable || '');
+      const parts = [act.type];
       const actDur = act.durationFormatted || act.durationDigital || (act.durationTotalSeconds ? `${Math.floor(act.durationTotalSeconds/3600)}:${String(Math.floor((act.durationTotalSeconds%3600)/60)).padStart(2,'0')}` : '');
       const mainText = parts.join(' - ');
       const itemText = actDur
@@ -6097,24 +6119,42 @@ function getReportRowData(r, idx) {
       return (r.activities.length > 1 ? `(${i + 1}) ` : '') + itemText;
     }).join(' | ');
   } else {
+    collectFromCond(cond, r.rebuildable || '');
     const parts = [r.activityType || '---'];
-    if (cond.footage) parts.push(`متراژ: ${cond.footage}م`);
-    if (cond.equipmentId) parts.push(`تجهیز: ${cond.equipmentId}`);
-    if (cond.deviceTag) parts.push(`تگ: ${cond.deviceTag}`);
-    if (cond.referenceTool) parts.push(`مرجع: ${cond.referenceTool}`);
-    if (cond.newRebuildable) {
-      if (cond.transferredToWarehouse) {
-        parts.push(`${cond.transferLabel || 'انتقال به انبار'} → ${cond.newRebuildable} (${cond.warehouseDescription || 'انبارک قسمت'})`);
-      } else {
-        parts.push(`Rebuildable جدید: ${cond.newRebuildable}`);
-      }
-    }
     const rDur = r.durationFormatted || r.durationDigital || (r.durationTotalSeconds ? `${Math.floor(r.durationTotalSeconds/3600)}:${String(Math.floor((r.durationTotalSeconds%3600)/60)).padStart(2,'0')}` : '');
     const mainText = parts.join(' - ');
     activityFull = rDur
       ? `${mainText} به زمان: ${rDur} (${r.durationMethod || 'دستی'})`
       : mainText;
   }
+
+  // همچنین بررسی فیلدهای جایگزینی سطح بالای رکورد در صورت وجود
+  if (Array.isArray(r.rebuildableReplacements)) {
+    r.rebuildableReplacements.forEach((rep) => {
+      if (!rep) return;
+      if (rep.oldRebuildable) pushUnique(oldRebValues, rep.oldRebuildable);
+      if (rep.newRebuildable) pushUnique(newRebValues, rep.newRebuildable);
+      if (rep.transferredToWarehouse || rep.transferLabel || rep.warehouseDescription) {
+        const trLabel = rep.transferLabel || 'انتقال به انبار';
+        const whDesc = rep.warehouseDescription || '';
+        const combined = whDesc && whDesc !== trLabel ? `${trLabel} (${whDesc})` : trLabel;
+        pushUnique(transferValues, combined);
+      }
+    });
+  }
+
+  if (oldRebValues.length === 0 && (r.rebuildable || cond.rebuildable)) {
+    pushUnique(oldRebValues, r.rebuildable || cond.rebuildable);
+  }
+
+  const oldRebuildable = oldRebValues.length > 0 ? oldRebValues.join(' | ') : '---';
+  const newRebuildable = newRebValues.length > 0 ? newRebValues.join(' | ') : '---';
+  const rebuildable = oldRebuildable;
+  const transferInfo = transferValues.length > 0 ? transferValues.join(' | ') : '---';
+  const referenceTool = refToolValues.length > 0 ? refToolValues.join(' | ') : '---';
+  const footage = footageValues.length > 0 ? footageValues.join(' | ') : '---';
+  const equipmentId = equipmentIdValues.length > 0 ? equipmentIdValues.join(' | ') : '---';
+  const deviceTag = deviceTagValues.length > 0 ? deviceTagValues.join(' | ') : '---';
 
   let durationMethod = r.durationMethod;
   if (!durationMethod) {
@@ -6158,7 +6198,14 @@ function getReportRowData(r, idx) {
     role,
     asett,
     rebuildable,
+    oldRebuildable,
+    newRebuildable,
+    transferInfo,
     activityFull,
+    referenceTool,
+    footage,
+    equipmentId,
+    deviceTag,
     durationWithMethod,
     durationValue,
     durationMethod,
@@ -6192,7 +6239,14 @@ function applyAdminFilters() {
       const rebuild = (r.rebuildable || '').toLowerCase();
       const opName = r.operator ? `${r.operator.firstName} ${r.operator.lastName} ${r.operator.personnelId}`.toLowerCase() : '';
       const colleagues = (r.colleagues || []).map(c => typeof c === 'object' && c !== null ? `${c.name} ${c.code}` : c).join(' ').toLowerCase();
-      return notes.includes(search) || asett.includes(search) || rebuild.includes(search) || opName.includes(search) || colleagues.includes(search);
+      const cond = r.conditionalFields || {};
+      const actDetails = Array.isArray(r.activities)
+        ? r.activities.map(a => {
+            const c = a.conditionalFields || {};
+            return `${a.type || ''} ${a.rebuildable || ''} ${c.oldRebuildable || ''} ${c.newRebuildable || ''} ${c.referenceTool || ''} ${c.footage || ''} ${c.equipmentId || ''} ${c.deviceTag || ''} ${c.transferLabel || ''} ${c.warehouseDescription || ''}`;
+          }).join(' ').toLowerCase()
+        : `${r.activityType || ''} ${cond.oldRebuildable || ''} ${cond.newRebuildable || ''} ${cond.referenceTool || ''} ${cond.footage || ''} ${cond.equipmentId || ''} ${cond.deviceTag || ''} ${cond.transferLabel || ''} ${cond.warehouseDescription || ''}`.toLowerCase();
+      return notes.includes(search) || asett.includes(search) || rebuild.includes(search) || opName.includes(search) || colleagues.includes(search) || actDetails.includes(search);
     });
   }
 
@@ -6337,6 +6391,25 @@ function renderReportsTable(list) {
       ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-800/60'
       : 'bg-amber-950/80 text-amber-300 border border-amber-800/60';
 
+    const newRebCellClass = d.newRebuildable !== '---'
+      ? 'font-mono text-xs text-emerald-400 whitespace-nowrap font-bold'
+      : 'font-mono text-xs text-slate-500 whitespace-nowrap';
+    const transferCellClass = d.transferInfo !== '---'
+      ? 'text-xs text-amber-300 font-bold min-w-[160px]'
+      : 'text-xs text-slate-500 whitespace-nowrap';
+    const refToolCellClass = d.referenceTool !== '---'
+      ? 'font-mono text-xs text-blue-300 font-bold whitespace-nowrap'
+      : 'font-mono text-xs text-slate-500 whitespace-nowrap';
+    const footageCellClass = d.footage !== '---'
+      ? 'text-xs text-emerald-300 font-bold whitespace-nowrap'
+      : 'text-xs text-slate-500 whitespace-nowrap';
+    const equipIdCellClass = d.equipmentId !== '---'
+      ? 'font-mono text-xs text-amber-300 font-bold whitespace-nowrap'
+      : 'font-mono text-xs text-slate-500 whitespace-nowrap';
+    const deviceTagCellClass = d.deviceTag !== '---'
+      ? 'font-mono text-xs text-blue-300 font-bold whitespace-nowrap'
+      : 'font-mono text-xs text-slate-500 whitespace-nowrap';
+
     tr.innerHTML = `
       <td class="p-3 text-center text-slate-400 font-mono text-xs">${d.index}</td>
       <td class="p-3 font-mono font-bold text-amber-300 text-xs whitespace-nowrap">${escapeHtml(d.personnelId)}</td>
@@ -6345,8 +6418,14 @@ function renderReportsTable(list) {
       <td class="p-3 whitespace-nowrap text-slate-300 text-xs">${escapeHtml(d.unit)}</td>
       <td class="p-3 whitespace-nowrap text-slate-400 text-xs">${escapeHtml(d.role)}</td>
       <td class="p-3 font-mono text-xs text-amber-400 whitespace-nowrap font-bold">${escapeHtml(d.asett)}</td>
-      <td class="p-3 font-mono text-xs text-cyan-400 whitespace-nowrap font-bold">${escapeHtml(d.rebuildable)}</td>
-      <td class="p-3 text-xs min-w-[200px]"><div class="font-bold text-slate-200">${escapeHtml(d.activityFull)}</div></td>
+      <td class="p-3 font-mono text-xs text-cyan-400 whitespace-nowrap font-bold">${escapeHtml(d.oldRebuildable)}</td>
+      <td class="p-3 ${newRebCellClass}">${escapeHtml(d.newRebuildable)}</td>
+      <td class="p-3 ${transferCellClass}">${escapeHtml(d.transferInfo)}</td>
+      <td class="p-3 text-xs min-w-[220px]"><div class="font-bold text-slate-200">${escapeHtml(d.activityFull)}</div></td>
+      <td class="p-3 ${refToolCellClass}">${escapeHtml(d.referenceTool)}</td>
+      <td class="p-3 ${footageCellClass}">${escapeHtml(d.footage)}</td>
+      <td class="p-3 ${equipIdCellClass}">${escapeHtml(d.equipmentId)}</td>
+      <td class="p-3 ${deviceTagCellClass}">${escapeHtml(d.deviceTag)}</td>
       <td class="p-3 text-xs whitespace-nowrap">
         <span class="font-mono font-bold text-cyan-300">${escapeHtml(d.durationValue)}</span>
         <span class="text-[10px] px-1.5 py-0.5 rounded font-bold mr-1 ${durationBadgeClass}">${escapeHtml(d.durationMethod)}</span>
@@ -6492,8 +6571,33 @@ function showDetailModal(id) {
           ${activitiesHtml}
         </div>
         <div class="pt-2 border-t border-slate-800 space-y-1 text-xs">
-          <div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">کد تجهیز (ASETT ID):</span><span class="font-mono text-slate-200">${record.asett || '---'}</span></div>
-          <div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">شناسه داغی (Rebuildable ID):</span><span class="font-mono text-slate-200">${record.rebuildable || '---'}</span></div>
+          ${(() => {
+            const detailRow = getReportRowData(record, 0);
+            const extraRows = [];
+            if (detailRow.newRebuildable !== '---') {
+              extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">Rebuildable ID جدید:</span><span class="font-mono text-emerald-300 font-bold">${escapeHtml(detailRow.newRebuildable)}</span></div>`);
+            }
+            if (detailRow.transferInfo !== '---') {
+              extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">مقصد / توضیحات انتقال:</span><span class="text-amber-300 font-bold">${escapeHtml(detailRow.transferInfo)}</span></div>`);
+            }
+            if (detailRow.referenceTool !== '---') {
+              extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">شماره مرجع (Config/Calib):</span><span class="font-mono text-blue-300 font-bold">${escapeHtml(detailRow.referenceTool)}</span></div>`);
+            }
+            if (detailRow.footage !== '---') {
+              extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">متراژ (متر):</span><span class="text-emerald-300 font-bold">${escapeHtml(detailRow.footage)}</span></div>`);
+            }
+            if (detailRow.equipmentId !== '---') {
+              extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">شناسه تجهیز:</span><span class="font-mono text-amber-300 font-bold">${escapeHtml(detailRow.equipmentId)}</span></div>`);
+            }
+            if (detailRow.deviceTag !== '---') {
+              extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">تگ تجهیز:</span><span class="font-mono text-blue-300 font-bold">${escapeHtml(detailRow.deviceTag)}</span></div>`);
+            }
+            return `
+              <div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">کد تجهیز (ASETT ID):</span><span class="font-mono text-slate-200">${escapeHtml(detailRow.asett)}</span></div>
+              <div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">Rebuildable ID قبلی:</span><span class="font-mono text-cyan-300 font-bold">${escapeHtml(detailRow.oldRebuildable)}</span></div>
+              ${extraRows.join('')}
+            `;
+          })()}
           <div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">مدت زمان فعالیت:</span><span class="font-mono text-cyan-300 font-bold">${record.durationFormatted ? `${record.durationFormatted} (${record.durationDigital || ''})` : 'ثبت نشده'}</span></div>
           <div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">موقعیت مکانی (GPS):</span>${mapLink}</div>
           <div class="flex justify-between py-1"><span class="text-slate-400">همکاران همراه:</span><span class="font-mono text-slate-200">${(record.colleagues || []).map(c => typeof c === 'object' && c !== null ? `${c.name} (${c.code})` : c).join('، ') || 'ندارد'}</span></div>
@@ -6542,8 +6646,14 @@ function exportToExcel() {
     'واحد',
     'سمت سازمانی',
     'ASETT ID',
-    'Rebuildable ID',
-    'نوع اقدام / فعالیت به همراه اطلاعات دیگر',
+    'Rebuildable ID قبلی',
+    'Rebuildable ID جدید',
+    'مقصد / توضیحات انتقال',
+    'نوع اقدام / فعالیت و زمان',
+    'شماره مرجع (Config/Calib)',
+    'متراژ (متر)',
+    'شناسه تجهیز',
+    'تگ تجهیز',
     'مدت زمان فعالیت با ذکر دستی یا اتوماتیک',
     'توضیحات تکمیلی',
     'همکاران همراه',
@@ -6563,8 +6673,14 @@ function exportToExcel() {
       d.unit,
       d.role,
       d.asett,
-      d.rebuildable,
+      d.oldRebuildable,
+      d.newRebuildable,
+      d.transferInfo,
       d.activityFull,
+      d.referenceTool,
+      d.footage,
+      d.equipmentId,
+      d.deviceTag,
       d.durationWithMethod,
       d.notes,
       d.colleaguesStr,
@@ -6582,14 +6698,20 @@ function exportToExcel() {
     ws['!views'].push({ rightToLeft: true });
     ws['!cols'] = [
       { wch: 6 },
-      { wch: 14 },
+      { wch: 16 },
       { wch: 22 },
       { wch: 20 },
       { wch: 18 },
       { wch: 16 },
       { wch: 14 },
-      { wch: 14 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 24 },
       { wch: 35 },
+      { wch: 20 },
+      { wch: 12 },
+      { wch: 16 },
+      { wch: 16 },
       { wch: 24 },
       { wch: 30 },
       { wch: 24 },
@@ -6645,14 +6767,20 @@ function printReportsAsPDF() {
         <td>${escapeHtml(d.unit)}</td>
         <td>${escapeHtml(d.role)}</td>
         <td style="font-family:monospace;">${escapeHtml(d.asett)}</td>
-        <td style="font-family:monospace;">${escapeHtml(d.rebuildable)}</td>
+        <td style="font-family:monospace;">${escapeHtml(d.oldRebuildable)}</td>
+        <td style="font-family:monospace;">${escapeHtml(d.newRebuildable)}</td>
+        <td>${escapeHtml(d.transferInfo)}</td>
         <td>${escapeHtml(d.activityFull)}</td>
+        <td style="font-family:monospace;">${escapeHtml(d.referenceTool)}</td>
+        <td style="text-align:center;">${escapeHtml(d.footage)}</td>
+        <td style="font-family:monospace;">${escapeHtml(d.equipmentId)}</td>
+        <td style="font-family:monospace;">${escapeHtml(d.deviceTag)}</td>
         <td>${escapeHtml(d.durationWithMethod)}</td>
-        <td style="font-size:10px; white-space:pre-wrap; word-break:break-word; max-width:240px;">${escapeHtml(d.notes)}</td>
-        <td style="font-size:10px;">${escapeHtml(d.colleaguesStr)}</td>
+        <td style="font-size:9px; white-space:pre-wrap; word-break:break-word; max-width:200px;">${escapeHtml(d.notes)}</td>
+        <td style="font-size:9px;">${escapeHtml(d.colleaguesStr)}</td>
         <td style="text-align:center;">${photoText}</td>
-        <td style="font-size:10px;">${escapeHtml(d.dateTimeStr)}</td>
-        <td style="font-size:10px; font-family:monospace;" dir="ltr">${escapeHtml(d.locationStr)}</td>
+        <td style="font-size:9px;">${escapeHtml(d.dateTimeStr)}</td>
+        <td style="font-size:9px; font-family:monospace;" dir="ltr">${escapeHtml(d.locationStr)}</td>
       </tr>
     `;
   });
@@ -6664,17 +6792,17 @@ function printReportsAsPDF() {
       <meta charset="utf-8">
       <title>گزارش رسمی فعالیت‌های اتوماسیون و ارتباطات</title>
       <style>
-        body { font-family: Tahoma, 'Segoe UI', sans-serif; direction: rtl; padding: 15px; color: #111; font-size: 11px; }
-        .header { border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
-        .header h2 { margin: 0; font-size: 16px; color: #0f172a; }
-        .header p { margin: 4px 0 0 0; font-size: 11px; color: #475569; }
-        table { width: 100%; border-collapse: collapse; font-size: 10px; margin-top: 10px; }
-        th, td { border: 1px solid #64748b; padding: 5px 6px; text-align: right; }
+        body { font-family: Tahoma, 'Segoe UI', sans-serif; direction: rtl; padding: 12px; color: #111; font-size: 10px; }
+        .header { border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .header h2 { margin: 0; font-size: 15px; color: #0f172a; }
+        .header p { margin: 4px 0 0 0; font-size: 10px; color: #475569; }
+        table { width: 100%; border-collapse: collapse; font-size: 8.5px; margin-top: 8px; }
+        th, td { border: 1px solid #64748b; padding: 3.5px 4px; text-align: right; vertical-align: top; }
         th { background: #f1f5f9; color: #0f172a; font-weight: bold; }
         tr:nth-child(even) { background: #f8fafc; }
-        .signatures { margin-top: 40px; display: flex; justify-content: space-between; font-size: 11px; padding: 0 30px; page-break-inside: avoid; }
+        .signatures { margin-top: 32px; display: flex; justify-content: space-between; font-size: 10px; padding: 0 30px; page-break-inside: avoid; }
         @media print {
-          @page { size: landscape; margin: 10mm; }
+          @page { size: landscape; margin: 7mm; }
           button { display: none; }
         }
       </style>
@@ -6685,7 +6813,7 @@ function printReportsAsPDF() {
           <h2>مدیریت اتوماسیون و ارتباطات</h2>
           <p>صورت‌جلسه و گزارش رسمی فعالیت‌های ثبت‌شده، نگهداری و تعمیرات میدانی</p>
         </div>
-        <div style="text-align:left; font-size:11px;">
+        <div style="text-align:left; font-size:10px;">
           <div><strong>تاریخ تهیه گزارش:</strong> ${jalaliNow}</div>
           <div><strong>تعداد رکوردها:</strong> ${list.length}</div>
         </div>
@@ -6694,21 +6822,27 @@ function printReportsAsPDF() {
       <table>
         <thead>
           <tr>
-            <th style="width:25px; text-align:center;">#</th>
-            <th style="width:75px; text-align:center;">شماره پرسنلی مجری</th>
-            <th style="width:110px;">نام و نام خانوادگی</th>
-            <th style="width:85px;">سرپرستی</th>
-            <th style="width:75px;">واحد</th>
-            <th style="width:75px;">سمت</th>
-            <th style="width:65px;">ASETT ID</th>
-            <th style="width:65px;">Rebuildable</th>
-            <th style="width:130px;">نوع اقدام و فعالیت</th>
-            <th style="width:100px;">مدت زمان (دستی/اتوماتیک)</th>
+            <th style="text-align:center;">#</th>
+            <th style="text-align:center;">شماره پرسنلی مجری</th>
+            <th>نام و نام خانوادگی</th>
+            <th>سرپرستی</th>
+            <th>واحد</th>
+            <th>سمت</th>
+            <th>ASETT ID</th>
+            <th>Rebuildable قبلی</th>
+            <th>Rebuildable جدید</th>
+            <th>مقصد انتقال</th>
+            <th>نوع اقدام و زمان</th>
+            <th>شماره مرجع</th>
+            <th>متراژ</th>
+            <th>شناسه تجهیز</th>
+            <th>تگ تجهیز</th>
+            <th>مدت زمان کل</th>
             <th>توضیحات تکمیلی</th>
-            <th style="width:90px;">همکاران همراه</th>
-            <th style="width:45px; text-align:center;">تصویر</th>
-            <th style="width:105px;">زمان و تاریخ ثبت</th>
-            <th style="width:95px;">موقعیت مکانی</th>
+            <th>همکاران همراه</th>
+            <th style="text-align:center;">تصویر</th>
+            <th>زمان و تاریخ ثبت</th>
+            <th>موقعیت مکانی</th>
           </tr>
         </thead>
         <tbody>

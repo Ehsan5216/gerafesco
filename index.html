@@ -792,11 +792,16 @@
       border-color: #cbd5e1 !important;
       color: #1e293b !important;
     }
-    html:not(.dark) thead.bg-slate-950\/80 {
+    html:not(.dark) thead.bg-slate-950\/80,
+    html:not(.dark) thead.bg-slate-950\/90 {
       background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%) !important;
       color: #090d16 !important;
       font-weight: 900 !important;
       border-bottom: 2px solid #94a3b8 !important;
+    }
+    html:not(.dark) td.sticky.bg-slate-950\/90,
+    html:not(.dark) th.sticky.bg-slate-950 {
+      background-color: #f8fafc !important;
     }
     html:not(.dark) tr.border-slate-800 {
       border-bottom-color: #e2e8f0 !important;
@@ -1152,7 +1157,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.3</span>
+              <span id="appHeaderVersionBadge">v3.3.4</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -1809,7 +1814,7 @@
   <!-- =========================================================================
        بخش دوم: صفحه مدیران سیستم و پنل ادمین (Admin View)
        ========================================================================= -->
-  <section id="adminViewSection" class="hidden flex-1 max-w-6xl w-full mx-auto p-3 sm:p-5 space-y-5">
+  <section id="adminViewSection" class="hidden flex-1 w-full max-w-full mx-auto px-2 sm:px-4 lg:px-6 py-3 sm:py-5 space-y-5">
     
     <!-- بنر ۳ ثانیه‌ای ورود مدیران با عنوان و تیتر اختصاصی -->
     <div id="adminWelcomeBanner" class="hidden transition-all duration-500 ease-out transform -translate-y-2 opacity-0 rounded-2xl bg-gradient-to-r from-amber-500/20 via-slate-900 to-amber-600/20 border-2 border-amber-500/60 p-4 sm:p-5 shadow-2xl shadow-amber-500/20 text-slate-100 relative overflow-hidden">
@@ -2045,9 +2050,9 @@
         </div>
       </div>
 
-      <!-- جدول ریسپانسیو گزارش‌ها با نمایش کامل تمامی ۱۴ فیلد اطلاعاتی -->
-      <div class="bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
-        <div class="overflow-x-auto custom-scroll">
+      <!-- جدول ریسپانسیو گزارش‌ها با نمایش تفکیک‌شده تمامی فیلدهای ثبت‌شده در صفحه اصلی -->
+      <div class="bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-hidden w-full">
+        <div class="overflow-x-auto custom-scroll w-full">
           <table class="w-full text-right text-xs">
             <thead class="bg-slate-950/90 text-slate-300 border-b border-slate-800 font-bold select-none">
               <tr>
@@ -2058,8 +2063,14 @@
                 <th class="p-3 whitespace-nowrap">واحد</th>
                 <th class="p-3 whitespace-nowrap">سمت سازمانی</th>
                 <th class="p-3 whitespace-nowrap font-mono">ASETT ID</th>
-                <th class="p-3 whitespace-nowrap font-mono">Rebuildable ID</th>
-                <th class="p-3 whitespace-nowrap min-w-[200px]">نوع اقدام / فعالیت و اطلاعات</th>
+                <th class="p-3 whitespace-nowrap font-mono">Rebuildable ID قبلی</th>
+                <th class="p-3 whitespace-nowrap font-mono">Rebuildable ID جدید</th>
+                <th class="p-3 whitespace-nowrap min-w-[160px]">مقصد / توضیحات انتقال</th>
+                <th class="p-3 whitespace-nowrap min-w-[220px]">نوع اقدام / فعالیت و زمان</th>
+                <th class="p-3 whitespace-nowrap font-mono">شماره مرجع (Config/Calib)</th>
+                <th class="p-3 whitespace-nowrap">متراژ (متر)</th>
+                <th class="p-3 whitespace-nowrap font-mono">شناسه تجهیز</th>
+                <th class="p-3 whitespace-nowrap font-mono">تگ تجهیز</th>
                 <th class="p-3 whitespace-nowrap min-w-[150px]">مدت زمان (دستی/اتوماتیک)</th>
                 <th class="p-3 min-w-[180px]">توضیحات تکمیلی</th>
                 <th class="p-3 min-w-[140px]">همکاران همراه</th>
@@ -3646,7 +3657,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">نگارش پروژه:</span>
-            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.3</span>
+            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.4</span>
           </div>
           <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition cursor-pointer shadow">
             <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -3911,6 +3922,6 @@
   <!-- بارگذاری اطلاعات اولیه پرسنل از فایل استخراج‌شده از اکسل -->
   <script src="personnel-data.js?v=3"></script>
   <!-- بارگذاری هسته منطق و عملیات مرکزی سیستم -->
-  <script src="app.js?v=3.3.3"></script>
+  <script src="app.js?v=3.3.4"></script>
 </body>
 </html>
