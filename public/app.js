@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.1';
+var APP_VERSION = '3.3.2';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -989,6 +989,160 @@ window.applyMatchedPersonnelToHome = applyMatchedPersonnelToHome;
 // ==========================================
 // ۴. منطق فیلدهای شرطی نوار کشویی (Select) و افزودن فعالیت (دکمه ADD)
 // ==========================================
+window._warehouseTransferActive = false;
+
+function getOperatorServiceUnitLabel() {
+  const op = window.AppState && window.AppState.operator ? window.AppState.operator : {};
+  return String(op.serviceUnit || op.unit || '').trim();
+}
+
+function getWarehouseDescriptionForOperator() {
+  const unit = getOperatorServiceUnitLabel();
+  return unit ? `انبارک ${unit}` : 'انبارک قسمت';
+}
+
+function updateNewRebuildableOldHint() {
+  const hintEl = document.getElementById('newRebuildableOldHint');
+  if (!hintEl) return;
+  const oldVal = getSelectedRebuildableValue();
+  if (oldVal) {
+    hintEl.textContent = `جایگزین: ${oldVal}`;
+    hintEl.classList.remove('hidden');
+  } else {
+    hintEl.textContent = '';
+    hintEl.classList.add('hidden');
+  }
+}
+
+function clearWarehouseTransfer(clearInput = true) {
+  window._warehouseTransferActive = false;
+  const notice = document.getElementById('warehouseTransferNotice');
+  if (notice) notice.classList.add('hidden');
+  if (clearInput) {
+    const newRebInput = document.getElementById('newRebuildableInput');
+    if (newRebInput) newRebInput.value = '';
+  }
+}
+
+function handleNewRebuildableInput() {
+  const newRebInput = document.getElementById('newRebuildableInput');
+  const val = (newRebInput ? newRebInput.value : '').trim();
+  if (window._warehouseTransferActive && val.toUpperCase() !== 'AU-00000') {
+    window._warehouseTransferActive = false;
+    const notice = document.getElementById('warehouseTransferNotice');
+    if (notice) notice.classList.add('hidden');
+  }
+}
+
+function applyTransferToWarehouse() {
+  const select = document.getElementById('activityTypeSelect');
+  const actVal = select ? select.value : '';
+  if (actVal !== 'دمونتاژ تجهیزات') {
+    return;
+  }
+  const newRebInput = document.getElementById('newRebuildableInput');
+  if (newRebInput) {
+    newRebInput.value = 'AU-00000';
+  }
+  window._warehouseTransferActive = true;
+  const warehouseDesc = getWarehouseDescriptionForOperator();
+  const notice = document.getElementById('warehouseTransferNotice');
+  const noticeText = document.getElementById('warehouseTransferNoticeText');
+  if (noticeText) {
+    noticeText.textContent = `انتقال به انبار فعال شد: AU-00000 | توضیحات پس از ثبت: «${warehouseDesc}»`;
+  }
+  if (notice) notice.classList.remove('hidden');
+  if (typeof showToast === 'function') {
+    showToast(`مقدار AU-00000 و توضیحات «${warehouseDesc}» آماده ثبت شد.`, 'info');
+  }
+}
+
+function collectRebuildableReplacements(activities, defaultAsett, defaultRebuildable) {
+  const defaultWarehouseDesc = getWarehouseDescriptionForOperator();
+  const replacements = [];
+  const seen = new Set();
+
+  (activities || []).forEach((act) => {
+    const c = (act && act.conditionalFields) || {};
+    const newReb = String(c.newRebuildable || '').trim();
+    if (!newReb) return;
+    const oldReb = String(c.oldRebuildable || act.rebuildable || defaultRebuildable || '').trim();
+    const assetName = String(c.asset || act.asett || defaultAsett || '').trim();
+    const assetRecordId = String(c.assetRecordId || '').trim();
+    const transferredToWarehouse = !!c.transferredToWarehouse;
+    const newDescription = transferredToWarehouse
+      ? String(c.warehouseDescription || defaultWarehouseDesc).trim()
+      : undefined;
+    const key = `${assetRecordId}|${assetName.toLowerCase()}|${oldReb.toLowerCase()}|${newReb.toLowerCase()}|${transferredToWarehouse ? '1' : '0'}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    replacements.push({
+      assetRecordId,
+      asset: assetName,
+      oldRebuildable: oldReb,
+      newRebuildable: newReb,
+      transferredToWarehouse,
+      newDescription
+    });
+  });
+
+  return replacements;
+}
+
+function applyLocalAssetReplacements(replacements) {
+  if (!Array.isArray(replacements) || replacements.length === 0) return 0;
+  let changed = 0;
+  const norm = (v) => String(v || '').trim().toLowerCase();
+
+  if (Array.isArray(window.AppState.assetRecords)) {
+    replacements.forEach((rep) => {
+      const newReb = String(rep.newRebuildable || '').trim();
+      if (!newReb) return;
+      const recId = String(rep.assetRecordId || '').trim();
+      const assetNorm = norm(rep.asset);
+      const oldNorm = norm(rep.oldRebuildable);
+      let matched = false;
+
+      window.AppState.assetRecords.forEach((item) => {
+        const byId = recId && String(item.id) === recId;
+        const byAssetAndOld = assetNorm && oldNorm && norm(item.asset) === assetNorm && norm(item.rebuildable) === oldNorm;
+        if (byId || (!recId && byAssetAndOld) || (recId && !matched && byAssetAndOld)) {
+          item.rebuildable = newReb;
+          if (rep.transferredToWarehouse && rep.newDescription) {
+            item.description = String(rep.newDescription).trim();
+          }
+          matched = true;
+          changed += 1;
+        }
+      });
+
+      if (!matched && !assetNorm && oldNorm) {
+        const fallbackItem = window.AppState.assetRecords.find((a) => norm(a.rebuildable) === oldNorm);
+        if (fallbackItem) {
+          fallbackItem.rebuildable = newReb;
+          if (rep.transferredToWarehouse && rep.newDescription) {
+            fallbackItem.description = String(rep.newDescription).trim();
+          }
+          changed += 1;
+        }
+      }
+    });
+  }
+
+  const c = getCloudDB();
+  if (c && typeof c.applyLocalAssetReplacements === 'function') {
+    c.applyLocalAssetReplacements(replacements);
+  }
+
+  if (changed > 0) {
+    if (typeof populateAsettDatalist === 'function') populateAsettDatalist();
+    if (window.AppState.currentView === 'admin' && typeof renderAssetRebuildableUI === 'function') {
+      renderAssetRebuildableUI(true);
+    }
+  }
+  return changed;
+}
+
 function handleActivityChange() {
   const select = document.getElementById('activityTypeSelect');
   const val = select ? select.value : '';
@@ -997,11 +1151,16 @@ function handleActivityChange() {
   const settingsGroup = document.getElementById('settingsGroup');
   const footageGroup = document.getElementById('footageGroup');
   const customGroup = document.getElementById('customActivityGroup');
+  const newRebuildableGroup = document.getElementById('newRebuildableGroup');
+  const transferBtn = document.getElementById('transferToWarehouseBtn');
+  const newRebInput = document.getElementById('newRebuildableInput');
 
   if (equipIdGroup) equipIdGroup.classList.add('hidden');
   if (settingsGroup) settingsGroup.classList.add('hidden');
   if (footageGroup) footageGroup.classList.add('hidden');
   if (customGroup) customGroup.classList.add('hidden');
+  if (newRebuildableGroup) newRebuildableGroup.classList.add('hidden');
+  if (transferBtn) transferBtn.classList.add('hidden');
 
   const equipInput = document.getElementById('equipmentIdInput');
   const deviceTag = document.getElementById('deviceTagInput');
@@ -1019,30 +1178,45 @@ function handleActivityChange() {
     // طبق درخواست کاربر فیلد شماره شناسایی تجهیز برای این فعالیت‌ها حذف گردید
     if (equipIdGroup) equipIdGroup.classList.add('hidden');
     if (equipInput) equipInput.required = false;
-  } else if (
-    val === 'انجام تنظیمات confing/calib (همراه شماره مرجع)' ||
-    val === 'انجام تنظیمات conf/calib' ||
-    val.includes('conf') ||
-    val.includes('calib') ||
-    val === 'انجام تنظیمات حرفه‌ای' ||
-    val === 'انجام تنظیمات و فعالیت‌های حرفه‌ای' ||
-    val === 'انجام فعالیت‌های حرفه‌ای'
-  ) {
-    if (settingsGroup) {
-      settingsGroup.classList.remove('hidden');
-      if (refTool) refTool.required = true;
+    if (newRebuildableGroup) {
+      newRebuildableGroup.classList.remove('hidden');
+      updateNewRebuildableOldHint();
     }
-  } else if (val === 'انجام کابل‌کشی' || val === 'انجام کاندوئیت‌کاری') {
-    if (footageGroup) {
-      footageGroup.classList.remove('hidden');
-      if (footage) footage.required = true;
+    if (val === 'دمونتاژ تجهیزات') {
+      if (transferBtn) transferBtn.classList.remove('hidden');
+    } else {
+      if (window._warehouseTransferActive) {
+        clearWarehouseTransfer(true);
+      }
     }
-  } else if (val === 'سایر فعالیت‌ها') {
-    if (customGroup) {
-      customGroup.classList.remove('hidden');
-      if (customInput) {
-        customInput.required = true;
-        customInput.focus();
+  } else {
+    clearWarehouseTransfer(true);
+    if (newRebInput) newRebInput.value = '';
+    if (
+      val === 'انجام تنظیمات confing/calib (همراه شماره مرجع)' ||
+      val === 'انجام تنظیمات conf/calib' ||
+      val.includes('conf') ||
+      val.includes('calib') ||
+      val === 'انجام تنظیمات حرفه‌ای' ||
+      val === 'انجام تنظیمات و فعالیت‌های حرفه‌ای' ||
+      val === 'انجام فعالیت‌های حرفه‌ای'
+    ) {
+      if (settingsGroup) {
+        settingsGroup.classList.remove('hidden');
+        if (refTool) refTool.required = true;
+      }
+    } else if (val === 'انجام کابل‌کشی' || val === 'انجام کاندوئیت‌کاری') {
+      if (footageGroup) {
+        footageGroup.classList.remove('hidden');
+        if (footage) footage.required = true;
+      }
+    } else if (val === 'سایر فعالیت‌ها') {
+      if (customGroup) {
+        customGroup.classList.remove('hidden');
+        if (customInput) {
+          customInput.required = true;
+          customInput.focus();
+        }
       }
     }
   }
@@ -1094,7 +1268,28 @@ function addSelectedActivity() {
   const conditionalFields = {};
 
   if (val === 'مونتاژ تجهیزات' || val === 'دمونتاژ تجهیزات') {
-    // طبق درخواست کاربر فیلد شماره شناسایی تجهیز حذف گردید
+    const newRebVal = (document.getElementById('newRebuildableInput')?.value || '').trim();
+    if (newRebVal) {
+      const selElMeta = document.getElementById('rebuildableSelect');
+      const selOptMeta = selElMeta && selElMeta.selectedIndex >= 0 ? selElMeta.options[selElMeta.selectedIndex] : null;
+      const assetRecordId = selOptMeta ? (selOptMeta.getAttribute('data-id') || '').trim() : '';
+      const assetFromOpt = selOptMeta ? (selOptMeta.getAttribute('data-asset') || '').trim() : '';
+      const asettInputVal = (document.getElementById('asettInput')?.value || '').trim();
+      const isWarehouseTransfer = (
+        val === 'دمونتاژ تجهیزات' &&
+        window._warehouseTransferActive &&
+        newRebVal.toUpperCase() === 'AU-00000'
+      );
+
+      conditionalFields.oldRebuildable = rebuildableVal;
+      conditionalFields.newRebuildable = isWarehouseTransfer ? 'AU-00000' : newRebVal;
+      if (assetRecordId) conditionalFields.assetRecordId = assetRecordId;
+      if (assetFromOpt || asettInputVal) conditionalFields.asset = assetFromOpt || asettInputVal;
+      if (isWarehouseTransfer) {
+        conditionalFields.transferredToWarehouse = true;
+        conditionalFields.warehouseDescription = getWarehouseDescriptionForOperator();
+      }
+    }
   } else if (
     val === 'انجام تنظیمات confing/calib (همراه شماره مرجع)' ||
     val === 'انجام تنظیمات conf/calib' ||
@@ -1233,6 +1428,7 @@ function addSelectedActivity() {
   if (refToolInput) refToolInput.value = '';
   const footageInput = document.getElementById('footageInput');
   if (footageInput) footageInput.value = '';
+  clearWarehouseTransfer(true);
 
   resetPendingActivityStopwatch();
   switchPendingTimeTab('manual');
@@ -1296,7 +1492,15 @@ function renderAddedActivitiesList() {
         detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-950/70 border border-blue-600/50 text-[11px] font-bold text-blue-300 font-mono">تگ: ${act.conditionalFields.deviceTag}</span>`;
       }
       if (act.conditionalFields.referenceTool) {
-        detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-950/70 border border-blue-600/50 text-[11px] font-bold text-blue-300 font-mono">مرجع: ${act.conditionalFields.referenceTool}</span>`;
+        detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-950/70 border border-blue-600/50 text-[11px] font-bold text-blue-300 font-mono">مرجع: ${escapeHtml(act.conditionalFields.referenceTool)}</span>`;
+      }
+      if (act.conditionalFields.newRebuildable) {
+        if (act.conditionalFields.transferredToWarehouse) {
+          const whDesc = act.conditionalFields.warehouseDescription || 'انبارک قسمت';
+          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-500/60 text-[11px] font-bold text-amber-200 max-w-full break-words whitespace-normal">انتقال به انبار → <span class="font-mono">AU-00000</span> (${escapeHtml(whDesc)})</span>`;
+        } else {
+          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/60 text-[11px] font-bold text-emerald-300 font-mono">Rebuildable جدید: ${escapeHtml(act.conditionalFields.newRebuildable)}</span>`;
+        }
       }
     }
 
@@ -2106,6 +2310,9 @@ function saveActivityTimeFromModal() {
 // انتشار سراسری در آبجکت window جهت اطمینان از دسترس‌پذیری در رویدادهای inline HTML
 window.handleActivityChange = handleActivityChange;
 window.addSelectedActivity = addSelectedActivity;
+window.handleNewRebuildableInput = handleNewRebuildableInput;
+window.applyTransferToWarehouse = applyTransferToWarehouse;
+window.clearWarehouseTransfer = clearWarehouseTransfer;
 window.removeAddedActivity = removeAddedActivity;
 window.renderAddedActivitiesList = renderAddedActivitiesList;
 window.updateActivityTimeDirect = updateActivityTimeDirect;
@@ -3176,8 +3383,10 @@ async function syncRebuildablesForAsett(asettVal) {
         const desc = (m.description || '').trim();
         const unitLabel = [m.supervision, m.unit].filter(Boolean).join(' - ');
         const idVal = (m.rebuildable || '').trim();
+        const recId = String(m.id || '').trim();
+        const assetVal = String(m.asset || matchedRecords[0]?.asset || asett).trim();
         const label = desc ? `${idVal} - ${desc}` : idVal;
-        optionsHtml += `<option value="${escapeHtml(idVal)}" data-desc="${escapeHtml(desc)}" data-unit="${escapeHtml(unitLabel)}" data-idx="${idx}">${escapeHtml(label)}</option>`;
+        optionsHtml += `<option value="${escapeHtml(idVal)}" data-id="${escapeHtml(recId)}" data-asset="${escapeHtml(assetVal)}" data-desc="${escapeHtml(desc)}" data-unit="${escapeHtml(unitLabel)}" data-idx="${idx}">${escapeHtml(label)}</option>`;
       });
       select.innerHTML = optionsHtml;
 
@@ -3383,6 +3592,7 @@ function handleRebuildableSelectChange(selectEl) {
   const clearBtn = document.getElementById('clearRebuildableSelectBtn');
 
   updateRebuildableDropdownTrigger();
+  updateNewRebuildableOldHint();
 
   if (clearBtn) {
     if (val) clearBtn.classList.remove('hidden');
@@ -3595,6 +3805,7 @@ async function handleGraphFormSubmit(e) {
   }
 
   const offlineClientId = `graph_${now.getTime()}_${Math.random().toString(36).slice(2, 8)}`;
+  const rebuildableReplacements = collectRebuildableReplacements(activities, asett, rebuildable);
 
   const graphRecord = {
     id: offlineClientId,
@@ -3611,6 +3822,7 @@ async function handleGraphFormSubmit(e) {
     activityType: activityTypeSummary,
     activities: activities,
     conditionalFields: primaryActivity.conditionalFields || {},
+    rebuildableReplacements: rebuildableReplacements,
     colleagues: [...window.AppState.colleagues],
     location: { ...window.AppState.currentLocation },
     durationHours: durationHours,
@@ -3627,6 +3839,9 @@ async function handleGraphFormSubmit(e) {
   const saveOfflineAndReset = async (reasonMsg) => {
     try {
       const queuedId = await enqueuePendingGraphRecord(graphRecord);
+      if (rebuildableReplacements.length > 0) {
+        applyLocalAssetReplacements(rebuildableReplacements);
+      }
       showToast(
         reasonMsg ||
           `💾 گزارش با شناسه #${queuedId} به‌صورت آفلاین در حافظه PWA ذخیره شد و در اولین اتصال اینترنت به دیتابیس کلادفلر ارسال می‌شود.`,
@@ -3653,7 +3868,12 @@ async function handleGraphFormSubmit(e) {
 
   try {
     const savedId = await saveGraphRecord(graphRecord);
-    showToast(`فعالیت با شناسه #${savedId} با موفقیت روی پایگاه داده کلادفلر ذخیره شد.`, 'success');
+    if (rebuildableReplacements.length > 0) {
+      applyLocalAssetReplacements(rebuildableReplacements);
+      showToast(`فعالیت با شناسه #${savedId} ثبت و Rebuildable جدید با موفقیت در دیتابیس جایگزین شد.`, 'success');
+    } else {
+      showToast(`فعالیت با شناسه #${savedId} با موفقیت روی پایگاه داده کلادفلر ذخیره شد.`, 'success');
+    }
 
     try {
       resetGraphForm();
@@ -3677,7 +3897,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.0 called');
+  console.log('resetGraphForm v3.3.2 called');
   
   const safeSet = (id, val) => {
     try {
@@ -3723,6 +3943,8 @@ function resetGraphForm() {
   safeSet('deviceTagInput', '');
   safeSet('referenceToolInput', '');
   safeSet('footageInput', '');
+  safeSet('newRebuildableInput', '');
+  safeTry(() => clearWarehouseTransfer(true), 'clearWarehouseTransfer');
   safeSet('cameraFileInput', '');
 
   // ۲. پاکسازی منطق فعالیت‌ها و تصاویر
@@ -5806,6 +6028,13 @@ function getReportRowData(r, idx) {
       if (c.equipmentId) parts.push(`شناسه تجهیز: ${c.equipmentId}`);
       if (c.deviceTag) parts.push(`تگ: ${c.deviceTag}`);
       if (c.referenceTool) parts.push(`مرجع: ${c.referenceTool}`);
+      if (c.newRebuildable) {
+        if (c.transferredToWarehouse) {
+          parts.push(`انتقال به انبار → ${c.newRebuildable} (${c.warehouseDescription || 'انبارک قسمت'})`);
+        } else {
+          parts.push(`Rebuildable جدید: ${c.newRebuildable}`);
+        }
+      }
       const actDur = act.durationFormatted || act.durationDigital || (act.durationTotalSeconds ? `${Math.floor(act.durationTotalSeconds/3600)}:${String(Math.floor((act.durationTotalSeconds%3600)/60)).padStart(2,'0')}` : '');
       const mainText = parts.join(' - ');
       const itemText = actDur
@@ -5819,6 +6048,13 @@ function getReportRowData(r, idx) {
     if (cond.equipmentId) parts.push(`تجهیز: ${cond.equipmentId}`);
     if (cond.deviceTag) parts.push(`تگ: ${cond.deviceTag}`);
     if (cond.referenceTool) parts.push(`مرجع: ${cond.referenceTool}`);
+    if (cond.newRebuildable) {
+      if (cond.transferredToWarehouse) {
+        parts.push(`انتقال به انبار → ${cond.newRebuildable} (${cond.warehouseDescription || 'انبارک قسمت'})`);
+      } else {
+        parts.push(`Rebuildable جدید: ${cond.newRebuildable}`);
+      }
+    }
     const rDur = r.durationFormatted || r.durationDigital || (r.durationTotalSeconds ? `${Math.floor(r.durationTotalSeconds/3600)}:${String(Math.floor((r.durationTotalSeconds%3600)/60)).padStart(2,'0')}` : '');
     const mainText = parts.join(' - ');
     activityFull = rDur
@@ -6103,6 +6339,13 @@ function showDetailModal(id) {
         if (act.conditionalFields.equipmentId) conds += ` - شناسایی تجهیز: ${act.conditionalFields.equipmentId}`;
         if (act.conditionalFields.deviceTag) conds += ` - شماره تجهیز: ${act.conditionalFields.deviceTag}`;
         if (act.conditionalFields.referenceTool) conds += ` - مرجع: ${act.conditionalFields.referenceTool}`;
+        if (act.conditionalFields.newRebuildable) {
+          if (act.conditionalFields.transferredToWarehouse) {
+            conds += ` - انتقال به انبار: ${act.conditionalFields.newRebuildable} (${act.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
+          } else {
+            conds += ` - Rebuildable جدید: ${act.conditionalFields.newRebuildable}`;
+          }
+        }
       }
 
       const actTime = (act.durationFormatted || act.durationDigital) 
@@ -6134,8 +6377,15 @@ function showDetailModal(id) {
       if (record.conditionalFields.footage) conditionRows += ` (متراژ: ${record.conditionalFields.footage} متر)`;
       if (record.conditionalFields.equipmentId) conditionRows += ` (تجهیز: ${record.conditionalFields.equipmentId})`;
       if (record.conditionalFields.deviceTag) conditionRows += ` (تگ: ${record.conditionalFields.deviceTag} - مرجع: ${record.conditionalFields.referenceTool})`;
+      if (record.conditionalFields.newRebuildable) {
+        if (record.conditionalFields.transferredToWarehouse) {
+          conditionRows += ` (انتقال به انبار: ${record.conditionalFields.newRebuildable} - ${record.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
+        } else {
+          conditionRows += ` (Rebuildable جدید: ${record.conditionalFields.newRebuildable})`;
+        }
+      }
     }
-    activitiesHtml = `<div class="font-bold text-amber-300 text-xs">${record.activityType} ${conditionRows}</div>`;
+    activitiesHtml = `<div class="font-bold text-amber-300 text-xs">${escapeHtml(record.activityType)} ${escapeHtml(conditionRows)}</div>`;
   }
 
   // پردازش و نمایش تصاویر چندگانه
@@ -9638,6 +9888,9 @@ window.addSelectedActivity = addSelectedActivity;
 window.removeAddedActivity = removeAddedActivity;
 window.renderAddedActivitiesList = renderAddedActivitiesList;
 window.handleActivityChange = handleActivityChange;
+window.handleNewRebuildableInput = handleNewRebuildableInput;
+window.applyTransferToWarehouse = applyTransferToWarehouse;
+window.clearWarehouseTransfer = clearWarehouseTransfer;
 window.openPhotoViewerModal = openPhotoViewerModal;
 window.closePhotoViewerModal = closePhotoViewerModal;
 window.removeSinglePhoto = removeSinglePhoto;

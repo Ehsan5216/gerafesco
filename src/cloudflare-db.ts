@@ -451,6 +451,64 @@ export async function deleteAssetRebuildableRecord(id: string | number): Promise
   cloudCache.assets = cloudCache.assets.filter((a) => String(a.id) !== String(id));
 }
 
+export interface LocalAssetReplacement {
+  assetRecordId?: string;
+  asset?: string;
+  oldRebuildable?: string;
+  newRebuildable: string;
+  transferredToWarehouse?: boolean;
+  newDescription?: string;
+}
+
+export function applyLocalAssetReplacements(replacements: LocalAssetReplacement[]): number {
+  if (!Array.isArray(replacements) || replacements.length === 0) return 0;
+  let changed = 0;
+
+  const norm = (v: unknown) => String(v || '').trim().toLowerCase();
+
+  for (const rep of replacements) {
+    const newReb = String(rep.newRebuildable || '').trim();
+    if (!newReb) continue;
+    const recId = String(rep.assetRecordId || '').trim();
+    const assetNorm = norm(rep.asset);
+    const oldNorm = norm(rep.oldRebuildable);
+
+    let matched = false;
+    for (const item of cloudCache.assets) {
+      const byId = recId && String(item.id) === recId;
+      const byAssetAndOld = assetNorm && oldNorm && norm(item.asset) === assetNorm && norm(item.rebuildable) === oldNorm;
+      if (byId || (!recId && byAssetAndOld) || (recId && !matched && byAssetAndOld)) {
+        item.rebuildable = newReb;
+        if (rep.transferredToWarehouse && rep.newDescription) {
+          item.description = String(rep.newDescription).trim();
+        }
+        matched = true;
+        changed += 1;
+      }
+    }
+
+    if (!matched && !assetNorm && oldNorm) {
+      const item = cloudCache.assets.find((a) => norm(a.rebuildable) === oldNorm);
+      if (item) {
+        item.rebuildable = newReb;
+        if (rep.transferredToWarehouse && rep.newDescription) {
+          item.description = String(rep.newDescription).trim();
+        }
+        changed += 1;
+      }
+    }
+  }
+
+  if (changed > 0) {
+    writeOfflineBootstrapCache({
+      orgStructure: cloudCache.orgStructure,
+      assets: cloudCache.assets,
+      personnelOverrides: cloudCache.personnelOverrides,
+    });
+  }
+  return changed;
+}
+
 // --- Admins Registry ---
 export async function getAdminsList(): Promise<CloudAdminRecord[]> {
   const res = await apiFetch<{ admins: CloudAdminRecord[] }>('/api/admins');
@@ -530,6 +588,7 @@ export const CloudDB = {
   saveAssetRebuildableRecord,
   saveMultipleAssetRebuildables,
   deleteAssetRebuildableRecord,
+  applyLocalAssetReplacements,
   getAdminsList,
   saveAdminUser,
   deleteAdminUser,

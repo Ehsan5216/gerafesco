@@ -711,8 +711,139 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
         now
       );
 
-    await db.batch([graphInsert, ...photoInserts]);
-    return json({ ok: true, id, photos: photoUrls });
+    // استخراج درخواست‌های جایگزینی Rebuildable ID از فعالیت‌های مونتاژ و دمونتاژ
+    const rawOpObj = JSON.parse(operatorJson) as Record<string, string>;
+    const opServiceUnit = sStr(rawOp.serviceUnit || rawOpObj.unit || '', 150);
+    const defaultWarehouseDesc = opServiceUnit ? `انبارک ${opServiceUnit}` : 'انبارک قسمت';
+
+    interface ReplReq {
+      assetRecordId: string;
+      asset: string;
+      oldRebuildable: string;
+      newRebuildable: string;
+      transferredToWarehouse: boolean;
+      newDescription: string;
+    }
+
+    const replList: ReplReq[] = [];
+    const seenReplKeys = new Set<string>();
+    const pushRepl = (item: Record<string, unknown>, fallbackAsset = '', fallbackOld = '') => {
+      const newReb = sStr(item.newRebuildable, 200);
+      if (!newReb) return;
+      const oldReb = sStr(item.oldRebuildable || fallbackOld, 200);
+      const assetName = sStr(item.asset || fallbackAsset, 200);
+      const assetRecordId = sStr(item.assetRecordId, 128);
+      const transferred = Boolean(item.transferredToWarehouse);
+      const newDesc = transferred
+        ? sStr(item.newDescription || item.warehouseDescription || defaultWarehouseDesc, 500)
+        : '';
+      const key = `${assetRecordId}|${assetName.toLowerCase()}|${oldReb.toLowerCase()}|${newReb.toLowerCase()}|${transferred ? '1' : '0'}`;
+      if (seenReplKeys.has(key)) return;
+      seenReplKeys.add(key);
+      replList.push({
+        assetRecordId,
+        asset: assetName,
+        oldRebuildable: oldReb,
+        newRebuildable: newReb,
+        transferredToWarehouse: transferred,
+        newDescription: newDesc,
+      });
+    };
+
+    if (Array.isArray(body.rebuildableReplacements)) {
+      for (const item of body.rebuildableReplacements.slice(0, 30)) {
+        if (item && typeof item === 'object') {
+          pushRepl(item as Record<string, unknown>, sStr(body.asett, 200), sStr(body.rebuildable, 200));
+        }
+      }
+    } else {
+      for (const act of acts) {
+        if (act && typeof act === 'object') {
+          const actObj = act as Record<string, unknown>;
+          const cond = actObj.conditionalFields;
+          if (cond && typeof cond === 'object') {
+            pushRepl(
+              cond as Record<string, unknown>,
+              sStr(actObj.asett || body.asett, 200),
+              sStr(actObj.rebuildable || body.rebuildable, 200)
+            );
+          }
+        }
+      }
+    }
+
+    const assetUpdateStmts: D1PreparedStatement[] = [];
+    const replacedAssets: Array<{
+      id: string;
+      asset: string;
+      oldRebuildable: string;
+      newRebuildable: string;
+      newDescription?: string;
+    }> = [];
+
+    for (const rep of replList) {
+      let targetRows: Array<{ id: string; asset: string; rebuildable: string; description: string }> = [];
+
+      if (rep.assetRecordId && !rep.assetRecordId.startsWith('def_')) {
+        const byId = await db
+          .prepare('SELECT id, asset, rebuildable, description FROM assets WHERE id = ? LIMIT 1')
+          .bind(rep.assetRecordId)
+          .first<{ id: string; asset: string; rebuildable: string; description: string }>();
+        if (byId) targetRows = [byId];
+      }
+
+      if (targetRows.length === 0 && rep.asset && rep.oldRebuildable) {
+        const byAssetAndOld = await db
+          .prepare(
+            'SELECT id, asset, rebuildable, description FROM assets WHERE TRIM(LOWER(asset)) = TRIM(LOWER(?)) AND TRIM(LOWER(rebuildable)) = TRIM(LOWER(?))'
+          )
+          .bind(rep.asset, rep.oldRebuildable)
+          .all<{ id: string; asset: string; rebuildable: string; description: string }>();
+        targetRows = byAssetAndOld.results || [];
+      }
+
+      if (targetRows.length === 0 && !rep.asset && rep.oldRebuildable) {
+        const byOldOnly = await db
+          .prepare(
+            'SELECT id, asset, rebuildable, description FROM assets WHERE TRIM(LOWER(rebuildable)) = TRIM(LOWER(?)) LIMIT 1'
+          )
+          .bind(rep.oldRebuildable)
+          .first<{ id: string; asset: string; rebuildable: string; description: string }>();
+        if (byOldOnly) targetRows = [byOldOnly];
+      }
+
+      for (const row of targetRows) {
+        if (rep.transferredToWarehouse && rep.newDescription) {
+          assetUpdateStmts.push(
+            db
+              .prepare('UPDATE assets SET rebuildable = ?, description = ? WHERE id = ?')
+              .bind(rep.newRebuildable, rep.newDescription, row.id)
+          );
+          replacedAssets.push({
+            id: row.id,
+            asset: row.asset,
+            oldRebuildable: row.rebuildable,
+            newRebuildable: rep.newRebuildable,
+            newDescription: rep.newDescription,
+          });
+        } else {
+          assetUpdateStmts.push(
+            db
+              .prepare('UPDATE assets SET rebuildable = ? WHERE id = ?')
+              .bind(rep.newRebuildable, row.id)
+          );
+          replacedAssets.push({
+            id: row.id,
+            asset: row.asset,
+            oldRebuildable: row.rebuildable,
+            newRebuildable: rep.newRebuildable,
+          });
+        }
+      }
+    }
+
+    await db.batch([graphInsert, ...photoInserts, ...assetUpdateStmts]);
+    return json({ ok: true, id, photos: photoUrls, replacedAssets });
   }
 
   if (path.startsWith('/api/graphs/') && method === 'PUT') {
