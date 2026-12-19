@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.6';
+var APP_VERSION = '3.3.7';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -1313,10 +1313,20 @@ function addSelectedActivity() {
     return;
   }
 
+  // استخراج توضیحات قطعه از ویژگی‌های گزینه انتخابی پیش از ساخت فیلدهای شرطی
+  let rebuildableDesc = '';
+  const selEl = document.getElementById('rebuildableSelect');
+  if (selEl && selEl.selectedIndex >= 0) {
+    rebuildableDesc = (selEl.options[selEl.selectedIndex]?.getAttribute('data-desc') || '').trim();
+  }
+
   const conditionalFields = {};
 
   if (val === 'مونتاژ تجهیزات' || val === 'دمونتاژ تجهیزات') {
     const newRebVal = (document.getElementById('newRebuildableInput')?.value || '').trim();
+    if (rebuildableDesc) {
+      conditionalFields.oldRebuildableDesc = rebuildableDesc;
+    }
     if (newRebVal) {
       const selElMeta = document.getElementById('rebuildableSelect');
       const selOptMeta = selElMeta && selElMeta.selectedIndex >= 0 ? selElMeta.options[selElMeta.selectedIndex] : null;
@@ -1339,6 +1349,11 @@ function addSelectedActivity() {
         conditionalFields.transferType = activePreset.type;
         conditionalFields.transferLabel = activePreset.label;
         conditionalFields.warehouseDescription = activePreset.description;
+      } else {
+        const matchedNewDesc = findAssetDescriptionByRebuildable(newRebVal, assetFromOpt || asettInputVal);
+        if (matchedNewDesc) {
+          conditionalFields.newRebuildableDesc = matchedNewDesc;
+        }
       }
     }
   } else if (
@@ -1378,13 +1393,6 @@ function addSelectedActivity() {
   if (isDuplicate) {
     showToast('این فعالیت با همین مشخصات و قطعه قبلاً اضافه شده است', 'warning');
     return;
-  }
-
-  // استخراج توضیحات قطعه از ویژگی‌های گزینه انتخابی
-  let rebuildableDesc = '';
-  const selEl = document.getElementById('rebuildableSelect');
-  if (selEl && selEl.selectedIndex >= 0) {
-    rebuildableDesc = (selEl.options[selEl.selectedIndex]?.getAttribute('data-desc') || '').trim();
   }
 
   // دریافت زمان اختصاصی مشخص‌شده پیش از افزودن (دستی یا کرنومتر زنده)
@@ -3952,7 +3960,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.6 called');
+  console.log('resetGraphForm v3.3.7 called');
   
   const safeSet = (id, val) => {
     try {
@@ -5253,6 +5261,15 @@ function isRecordAccessibleByAdmin(record, user) {
 
 async function loadAdminReports(fromCache = false) {
   try {
+    // اطمینان از بارگذاری جدول Asset/Rebuildable جهت نمایش توضیحات فارسی زیر هر Rebuildable ID
+    if (!Array.isArray(window.AppState.assetRecords) || window.AppState.assetRecords.length === 0) {
+      try {
+        await initAssetRebuildables(true);
+      } catch (assetErr) {
+        console.warn('Could not preload asset records for report descriptions:', assetErr);
+      }
+    }
+
     const st = getCloudState();
     const allRecords = (fromCache && st.graphs && st.graphs.length > 0)
       ? [...st.graphs]
@@ -6059,6 +6076,57 @@ function initAnalogClockEvents() {
 }
 
 // ==========================================
+// استخراج توضیحات فارسی قطعه بر اساس Rebuildable ID و ASETT ID
+// ==========================================
+function findAssetDescriptionByRebuildable(code, asettVal) {
+  const cleanCode = code !== undefined && code !== null ? String(code).trim() : '';
+  if (!cleanCode || cleanCode === '---' || cleanCode === 'نامشخص') return '';
+
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  const codeNorm = norm(cleanCode);
+  const asettNorm = norm(asettVal && asettVal !== '---' ? asettVal : '');
+
+  const cloudSt = typeof getCloudState === 'function' ? getCloudState() : null;
+  const assets = (Array.isArray(window.AppState.assetRecords) && window.AppState.assetRecords.length > 0)
+    ? window.AppState.assetRecords
+    : (Array.isArray(cloudSt?.assets) ? cloudSt.assets : []);
+
+  if (assets.length > 0) {
+    if (asettNorm) {
+      const exactMatch = assets.find((a) =>
+        norm(a.asset) === asettNorm &&
+        norm(a.rebuildable) === codeNorm &&
+        String(a.description || '').trim() !== ''
+      );
+      if (exactMatch) return String(exactMatch.description).trim();
+    }
+
+    // کدهای انتقال ویژه بین واحدهای مختلف توضیحات متفاوت دارند؛ بنابراین از تطبیق عمومی صرف‌نظر می‌کنیم
+    const isSpecialTransferCode = codeNorm === 'au-00000' || codeNorm === 'au-0000100' || codeNorm === 'au-0000200';
+    if (!isSpecialTransferCode) {
+      const codeMatch = assets.find((a) =>
+        norm(a.rebuildable) === codeNorm &&
+        String(a.description || '').trim() !== ''
+      );
+      if (codeMatch) return String(codeMatch.description).trim();
+    }
+  }
+
+  return '';
+}
+
+function resolveTransferPresetDescription(code, transferType, unitName) {
+  const upper = String(code || '').trim().toUpperCase();
+  if (transferType === 'electronics_lab' || upper === 'AU-0000100') return 'آزمایشگاه الکترونیک';
+  if (transferType === 'repair_shop' || upper === 'AU-0000200') return 'تعمیرگاه';
+  if (transferType === 'warehouse' || upper === 'AU-00000') {
+    const cleanUnit = unitName && unitName !== '---' ? String(unitName).trim() : '';
+    return cleanUnit ? `انبارک ${cleanUnit}` : 'انبارک قسمت';
+  }
+  return '';
+}
+
+// ==========================================
 // استخراج جامع داده‌های گزارش برای جدول، اکسل و PDF
 // ==========================================
 function getReportRowData(r, idx) {
@@ -6073,9 +6141,9 @@ function getReportRowData(r, idx) {
   const role = op.role || '---';
   const asett = r.asett || cond.asett || '---';
 
-  // استخراج تفکیک‌شده تمامی فیلدهای اختصاصی فعالیت‌ها (شامل چند فعالیت در یک رکورد)
-  const oldRebValues = [];
-  const newRebValues = [];
+  // استخراج تفکیک‌شده تمامی فیلدهای اختصاصی فعالیت‌ها (شامل چند فعالیت در یک رکورد) همراه با توضیحات فارسی هر Rebuildable ID
+  const oldRebMap = new Map();
+  const newRebMap = new Map();
   const transferValues = [];
   const refToolValues = [];
   const footageValues = [];
@@ -6087,11 +6155,40 @@ function getReportRowData(r, idx) {
     if (clean && !arr.includes(clean)) arr.push(clean);
   };
 
-  const collectFromCond = (c, actFallbackReb) => {
+  const setRebEntry = (map, code, desc) => {
+    const cleanCode = code !== undefined && code !== null ? String(code).trim() : '';
+    if (!cleanCode) return;
+    const cleanDesc = desc !== undefined && desc !== null ? String(desc).trim() : '';
+    if (!map.has(cleanCode)) {
+      map.set(cleanCode, cleanDesc);
+    } else if (cleanDesc && !map.get(cleanCode)) {
+      map.set(cleanCode, cleanDesc);
+    }
+  };
+
+  const collectFromCond = (c, actFallbackReb, actFallbackDesc, actAsett) => {
     if (!c) return;
-    if (c.oldRebuildable) pushUnique(oldRebValues, c.oldRebuildable);
-    else if (actFallbackReb) pushUnique(oldRebValues, actFallbackReb);
-    if (c.newRebuildable) pushUnique(newRebValues, c.newRebuildable);
+    const lookupAsett = actAsett || c.asset || asett;
+    const oldCode = c.oldRebuildable || actFallbackReb || '';
+    if (oldCode) {
+      const oldDesc = (
+        actFallbackDesc ||
+        c.oldRebuildableDesc ||
+        c.rebuildableDesc ||
+        r.rebuildableDesc ||
+        findAssetDescriptionByRebuildable(oldCode, lookupAsett)
+      );
+      setRebEntry(oldRebMap, oldCode, oldDesc);
+    }
+    if (c.newRebuildable) {
+      const newDesc = (
+        c.warehouseDescription ||
+        c.newRebuildableDesc ||
+        findAssetDescriptionByRebuildable(c.newRebuildable, lookupAsett) ||
+        (c.transferredToWarehouse ? resolveTransferPresetDescription(c.newRebuildable, c.transferType, unit) : '')
+      );
+      setRebEntry(newRebMap, c.newRebuildable, newDesc);
+    }
     if (c.transferredToWarehouse || c.transferLabel || c.warehouseDescription) {
       const trLabel = c.transferLabel || 'انتقال به انبار';
       const whDesc = c.warehouseDescription || '';
@@ -6110,7 +6207,7 @@ function getReportRowData(r, idx) {
   if (Array.isArray(r.activities) && r.activities.length > 0) {
     activityFull = r.activities.map((act, i) => {
       const c = act.conditionalFields || {};
-      collectFromCond(c, act.rebuildable || '');
+      collectFromCond(c, act.rebuildable || '', act.rebuildableDesc || '', act.asett || '');
       const parts = [act.type];
       const actDur = act.durationFormatted || act.durationDigital || (act.durationTotalSeconds ? `${Math.floor(act.durationTotalSeconds/3600)}:${String(Math.floor((act.durationTotalSeconds%3600)/60)).padStart(2,'0')}` : '');
       const mainText = parts.join(' - ');
@@ -6120,7 +6217,7 @@ function getReportRowData(r, idx) {
       return (r.activities.length > 1 ? `(${i + 1}) ` : '') + itemText;
     }).join(' | ');
   } else {
-    collectFromCond(cond, r.rebuildable || '');
+    collectFromCond(cond, r.rebuildable || '', r.rebuildableDesc || cond.rebuildableDesc || '', r.asett || '');
     const parts = [r.activityType || '---'];
     const rDur = r.durationFormatted || r.durationDigital || (r.durationTotalSeconds ? `${Math.floor(r.durationTotalSeconds/3600)}:${String(Math.floor((r.durationTotalSeconds%3600)/60)).padStart(2,'0')}` : '');
     const mainText = parts.join(' - ');
@@ -6133,8 +6230,19 @@ function getReportRowData(r, idx) {
   if (Array.isArray(r.rebuildableReplacements)) {
     r.rebuildableReplacements.forEach((rep) => {
       if (!rep) return;
-      if (rep.oldRebuildable) pushUnique(oldRebValues, rep.oldRebuildable);
-      if (rep.newRebuildable) pushUnique(newRebValues, rep.newRebuildable);
+      const repAsett = rep.asset || asett;
+      if (rep.oldRebuildable) {
+        const oldRepDesc = findAssetDescriptionByRebuildable(rep.oldRebuildable, repAsett);
+        setRebEntry(oldRebMap, rep.oldRebuildable, oldRepDesc);
+      }
+      if (rep.newRebuildable) {
+        const newRepDesc = (
+          rep.newDescription ||
+          findAssetDescriptionByRebuildable(rep.newRebuildable, repAsett) ||
+          (rep.transferredToWarehouse ? resolveTransferPresetDescription(rep.newRebuildable, '', unit) : '')
+        );
+        setRebEntry(newRebMap, rep.newRebuildable, newRepDesc);
+      }
       if (rep.transferredToWarehouse || rep.transferLabel || rep.warehouseDescription) {
         const trLabel = rep.transferLabel || 'انتقال به انبار';
         const whDesc = rep.warehouseDescription || '';
@@ -6144,12 +6252,27 @@ function getReportRowData(r, idx) {
     });
   }
 
-  if (oldRebValues.length === 0 && (r.rebuildable || cond.rebuildable)) {
-    pushUnique(oldRebValues, r.rebuildable || cond.rebuildable);
+  if (oldRebMap.size === 0 && (r.rebuildable || cond.rebuildable)) {
+    const fallbackCode = r.rebuildable || cond.rebuildable;
+    const fallbackDesc = (
+      cond.oldRebuildableDesc ||
+      cond.rebuildableDesc ||
+      r.rebuildableDesc ||
+      findAssetDescriptionByRebuildable(fallbackCode, asett)
+    );
+    setRebEntry(oldRebMap, fallbackCode, fallbackDesc);
   }
 
-  const oldRebuildable = oldRebValues.length > 0 ? oldRebValues.join(' | ') : '---';
-  const newRebuildable = newRebValues.length > 0 ? newRebValues.join(' | ') : '---';
+  const oldRebuildableEntries = Array.from(oldRebMap.entries()).map(([code, desc]) => ({ code, desc }));
+  const newRebuildableEntries = Array.from(newRebMap.entries()).map(([code, desc]) => ({ code, desc }));
+  const oldRebuildable = oldRebuildableEntries.length > 0 ? oldRebuildableEntries.map((e) => e.code).join(' | ') : '---';
+  const newRebuildable = newRebuildableEntries.length > 0 ? newRebuildableEntries.map((e) => e.code).join(' | ') : '---';
+  const oldRebuildableWithDesc = oldRebuildableEntries.length > 0
+    ? oldRebuildableEntries.map((e) => (e.desc ? `${e.code} - ${e.desc}` : e.code)).join('\n')
+    : '---';
+  const newRebuildableWithDesc = newRebuildableEntries.length > 0
+    ? newRebuildableEntries.map((e) => (e.desc ? `${e.code} - ${e.desc}` : e.code)).join('\n')
+    : '---';
   const rebuildable = oldRebuildable;
   const transferInfo = transferValues.length > 0 ? transferValues.join(' | ') : '---';
   const referenceTool = refToolValues.length > 0 ? refToolValues.join(' | ') : '---';
@@ -6223,6 +6346,10 @@ function getReportRowData(r, idx) {
     rebuildable,
     oldRebuildable,
     newRebuildable,
+    oldRebuildableEntries,
+    newRebuildableEntries,
+    oldRebuildableWithDesc,
+    newRebuildableWithDesc,
     transferInfo,
     activityFull,
     referenceTool,
@@ -6270,9 +6397,11 @@ function applyAdminFilters() {
       const actDetails = Array.isArray(r.activities)
         ? r.activities.map(a => {
             const c = a.conditionalFields || {};
-            return `${a.type || ''} ${a.rebuildable || ''} ${c.oldRebuildable || ''} ${c.newRebuildable || ''} ${c.referenceTool || ''} ${c.footage || ''} ${c.equipmentId || ''} ${c.deviceTag || ''} ${c.transferLabel || ''} ${c.warehouseDescription || ''}`;
+            const oldLookup = findAssetDescriptionByRebuildable(c.oldRebuildable || a.rebuildable || '', a.asett || r.asett || '');
+            const newLookup = c.newRebuildable ? findAssetDescriptionByRebuildable(c.newRebuildable, a.asett || r.asett || '') : '';
+            return `${a.type || ''} ${a.rebuildable || ''} ${a.rebuildableDesc || ''} ${oldLookup} ${c.oldRebuildable || ''} ${c.oldRebuildableDesc || ''} ${c.newRebuildable || ''} ${c.newRebuildableDesc || ''} ${newLookup} ${c.referenceTool || ''} ${c.footage || ''} ${c.equipmentId || ''} ${c.deviceTag || ''} ${c.transferLabel || ''} ${c.warehouseDescription || ''}`;
           }).join(' ').toLowerCase()
-        : `${r.activityType || ''} ${cond.oldRebuildable || ''} ${cond.newRebuildable || ''} ${cond.referenceTool || ''} ${cond.footage || ''} ${cond.equipmentId || ''} ${cond.deviceTag || ''} ${cond.transferLabel || ''} ${cond.warehouseDescription || ''}`.toLowerCase();
+        : `${r.activityType || ''} ${r.rebuildableDesc || ''} ${findAssetDescriptionByRebuildable(cond.oldRebuildable || r.rebuildable || '', r.asett || '')} ${cond.oldRebuildable || ''} ${cond.oldRebuildableDesc || ''} ${cond.newRebuildable || ''} ${cond.newRebuildableDesc || ''} ${cond.newRebuildable ? findAssetDescriptionByRebuildable(cond.newRebuildable, r.asett || '') : ''} ${cond.referenceTool || ''} ${cond.footage || ''} ${cond.equipmentId || ''} ${cond.deviceTag || ''} ${cond.transferLabel || ''} ${cond.warehouseDescription || ''}`.toLowerCase();
       return notes.includes(search) || asett.includes(search) || rebuild.includes(search) || opName.includes(search) || colleagues.includes(search) || actDetails.includes(search);
     });
   }
@@ -6421,8 +6550,23 @@ function renderReportsTable(list) {
       ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-800/60'
       : 'bg-amber-950/80 text-amber-300 border border-amber-800/60';
 
-    const newRebCellClass = d.newRebuildable !== '---'
-      ? 'font-mono text-xs text-emerald-400 whitespace-nowrap font-bold'
+    const renderRebuildableCellHtml = (entries, codeColorClass) => {
+      if (!Array.isArray(entries) || entries.length === 0) {
+        return '<span class="font-mono text-xs text-slate-500 whitespace-nowrap">---</span>';
+      }
+      return entries.map((entry, entryIdx) => `
+        <div class="${entryIdx > 0 ? 'mt-1.5 pt-1.5 border-t border-slate-800/70' : ''}">
+          <div class="font-mono text-xs font-bold ${codeColorClass} whitespace-nowrap">${escapeHtml(entry.code)}</div>
+          ${entry.desc ? `<div class="text-[11px] text-slate-300 font-sans font-normal leading-relaxed whitespace-normal break-words mt-0.5">${escapeHtml(entry.desc)}</div>` : ''}
+        </div>
+      `).join('');
+    };
+
+    const oldRebCellClass = d.oldRebuildableEntries.length > 0
+      ? 'min-w-[175px] max-w-[260px] align-top'
+      : 'font-mono text-xs text-slate-500 whitespace-nowrap';
+    const newRebCellClass = d.newRebuildableEntries.length > 0
+      ? 'min-w-[175px] max-w-[260px] align-top'
       : 'font-mono text-xs text-slate-500 whitespace-nowrap';
     const transferCellClass = d.transferInfo !== '---'
       ? 'text-xs text-amber-300 font-bold min-w-[160px]'
@@ -6448,8 +6592,8 @@ function renderReportsTable(list) {
       <td class="p-3 whitespace-nowrap text-slate-300 text-xs border-b border-slate-800">${escapeHtml(d.unit)}</td>
       <td class="p-3 whitespace-nowrap text-slate-400 text-xs border-b border-slate-800">${escapeHtml(d.role)}</td>
       <td class="p-3 font-mono text-xs text-amber-400 whitespace-nowrap font-bold border-b border-slate-800">${escapeHtml(d.asett)}</td>
-      <td class="p-3 font-mono text-xs text-cyan-400 whitespace-nowrap font-bold border-b border-slate-800">${escapeHtml(d.oldRebuildable)}</td>
-      <td class="p-3 border-b border-slate-800 ${newRebCellClass}">${escapeHtml(d.newRebuildable)}</td>
+      <td class="p-3 border-b border-slate-800 ${oldRebCellClass}">${renderRebuildableCellHtml(d.oldRebuildableEntries, 'text-cyan-400')}</td>
+      <td class="p-3 border-b border-slate-800 ${newRebCellClass}">${renderRebuildableCellHtml(d.newRebuildableEntries, 'text-emerald-400')}</td>
       <td class="p-3 border-b border-slate-800 ${transferCellClass}">${escapeHtml(d.transferInfo)}</td>
       <td class="p-3 text-xs min-w-[220px] border-b border-slate-800"><div class="font-bold text-slate-200">${escapeHtml(d.activityFull)}</div></td>
       <td class="p-3 border-b border-slate-800 ${refToolCellClass}">${escapeHtml(d.referenceTool)}</td>
@@ -6733,9 +6877,20 @@ function showDetailModal(id) {
         <div class="pt-2 border-t border-slate-800 space-y-1 text-xs">
           ${(() => {
             const detailRow = getReportRowData(record, 0);
+            const renderDetailRebList = (entries, codeColorClass) => {
+              if (!Array.isArray(entries) || entries.length === 0) {
+                return '<span class="font-mono text-slate-400">---</span>';
+              }
+              return entries.map((e, i) => `
+                <div class="${i > 0 ? 'mt-1 pt-1 border-t border-slate-800/60' : ''}">
+                  <div class="font-mono ${codeColorClass} font-bold">${escapeHtml(e.code)}</div>
+                  ${e.desc ? `<div class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">${escapeHtml(e.desc)}</div>` : ''}
+                </div>
+              `).join('');
+            };
             const extraRows = [];
             if (detailRow.newRebuildable !== '---') {
-              extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">Rebuildable ID جدید:</span><span class="font-mono text-emerald-300 font-bold">${escapeHtml(detailRow.newRebuildable)}</span></div>`);
+              extraRows.push(`<div class="flex justify-between items-start gap-3 py-1.5 border-b border-slate-800/60"><span class="text-slate-400 shrink-0">Rebuildable ID جدید:</span><div class="text-left">${renderDetailRebList(detailRow.newRebuildableEntries, 'text-emerald-300')}</div></div>`);
             }
             if (detailRow.transferInfo !== '---') {
               extraRows.push(`<div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">مقصد / توضیحات انتقال:</span><span class="text-amber-300 font-bold">${escapeHtml(detailRow.transferInfo)}</span></div>`);
@@ -6754,7 +6909,7 @@ function showDetailModal(id) {
             }
             return `
               <div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">کد تجهیز (ASETT ID):</span><span class="font-mono text-slate-200">${escapeHtml(detailRow.asett)}</span></div>
-              <div class="flex justify-between py-1 border-b border-slate-800/60"><span class="text-slate-400">Rebuildable ID قبلی:</span><span class="font-mono text-cyan-300 font-bold">${escapeHtml(detailRow.oldRebuildable)}</span></div>
+              <div class="flex justify-between items-start gap-3 py-1.5 border-b border-slate-800/60"><span class="text-slate-400 shrink-0">Rebuildable ID قبلی:</span><div class="text-left">${renderDetailRebList(detailRow.oldRebuildableEntries, 'text-cyan-300')}</div></div>
               ${extraRows.join('')}
             `;
           })()}
@@ -6834,8 +6989,8 @@ function exportToExcel() {
       d.unit,
       d.role,
       d.asett,
-      d.oldRebuildable,
-      d.newRebuildable,
+      d.oldRebuildableWithDesc,
+      d.newRebuildableWithDesc,
       d.transferInfo,
       d.activityFull,
       d.referenceTool,
@@ -6866,8 +7021,8 @@ function exportToExcel() {
       { wch: 18 },
       { wch: 16 },
       { wch: 14 },
-      { wch: 18 },
-      { wch: 18 },
+      { wch: 30 },
+      { wch: 30 },
       { wch: 24 },
       { wch: 35 },
       { wch: 20 },
@@ -6921,6 +7076,15 @@ function printReportsAsPDF() {
   list.forEach((r, idx) => {
     const d = getReportRowData(r, idx);
     const photoText = d.photosList.length > 0 ? `${d.photosList.length} عکس` : '-';
+    const renderPrintReb = (entries) => {
+      if (!Array.isArray(entries) || entries.length === 0) return '<span style="font-family:monospace;">---</span>';
+      return entries.map((e, i) => `
+        <div style="${i > 0 ? 'margin-top:3px; padding-top:3px; border-top:1px dashed #cbd5e1;' : ''}">
+          <div style="font-family:monospace; font-weight:bold;">${escapeHtml(e.code)}</div>
+          ${e.desc ? `<div style="font-size:7.5px; color:#475569; margin-top:1px; line-height:1.35;">${escapeHtml(e.desc)}</div>` : ''}
+        </div>
+      `).join('');
+    };
     tableRows += `
       <tr>
         <td style="text-align:center;">${d.index}</td>
@@ -6930,8 +7094,8 @@ function printReportsAsPDF() {
         <td>${escapeHtml(d.unit)}</td>
         <td>${escapeHtml(d.role)}</td>
         <td style="font-family:monospace;">${escapeHtml(d.asett)}</td>
-        <td style="font-family:monospace;">${escapeHtml(d.oldRebuildable)}</td>
-        <td style="font-family:monospace;">${escapeHtml(d.newRebuildable)}</td>
+        <td>${renderPrintReb(d.oldRebuildableEntries)}</td>
+        <td>${renderPrintReb(d.newRebuildableEntries)}</td>
         <td>${escapeHtml(d.transferInfo)}</td>
         <td>${escapeHtml(d.activityFull)}</td>
         <td style="font-family:monospace;">${escapeHtml(d.referenceTool)}</td>
