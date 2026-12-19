@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.4';
+var APP_VERSION = '3.3.5';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -3951,7 +3951,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.4 called');
+  console.log('resetGraphForm v3.3.5 called');
   
   const safeSet = (id, val) => {
     try {
@@ -6358,19 +6358,22 @@ function resetAdminFilters() {
 function renderReportsTable(list) {
   const tbody = document.getElementById('reportsTableBody');
   const emptyBox = document.getElementById('reportsEmptyState');
+  const topScrollRow = document.getElementById('reportsTopScrollHeaderRow');
   if (!tbody) return;
 
   tbody.innerHTML = '';
   if (!list || list.length === 0) {
     if (emptyBox) emptyBox.classList.remove('hidden');
+    if (topScrollRow) topScrollRow.classList.add('hidden');
     return;
   }
   if (emptyBox) emptyBox.classList.add('hidden');
+  if (topScrollRow) topScrollRow.classList.remove('hidden');
 
   list.forEach((r, idx) => {
     const d = getReportRowData(r, idx);
     const tr = document.createElement('tr');
-    tr.className = 'border-b border-slate-800 hover:bg-slate-800/40 transition';
+    tr.className = 'hover:bg-slate-800/40 transition';
 
     const safeId = escapeHtml(String(r.id));
     let photoThumb = '<span class="text-xs text-slate-500">بدون تصویر</span>';
@@ -6411,34 +6414,34 @@ function renderReportsTable(list) {
       : 'font-mono text-xs text-slate-500 whitespace-nowrap';
 
     tr.innerHTML = `
-      <td class="p-3 text-center text-slate-400 font-mono text-xs">${d.index}</td>
-      <td class="p-3 font-mono font-bold text-amber-300 text-xs whitespace-nowrap">${escapeHtml(d.personnelId)}</td>
-      <td class="p-3 whitespace-nowrap font-medium text-slate-100">${escapeHtml(d.fullName)}</td>
-      <td class="p-3 whitespace-nowrap text-slate-300 text-xs">${escapeHtml(d.supervision)}</td>
-      <td class="p-3 whitespace-nowrap text-slate-300 text-xs">${escapeHtml(d.unit)}</td>
-      <td class="p-3 whitespace-nowrap text-slate-400 text-xs">${escapeHtml(d.role)}</td>
-      <td class="p-3 font-mono text-xs text-amber-400 whitespace-nowrap font-bold">${escapeHtml(d.asett)}</td>
-      <td class="p-3 font-mono text-xs text-cyan-400 whitespace-nowrap font-bold">${escapeHtml(d.oldRebuildable)}</td>
-      <td class="p-3 ${newRebCellClass}">${escapeHtml(d.newRebuildable)}</td>
-      <td class="p-3 ${transferCellClass}">${escapeHtml(d.transferInfo)}</td>
-      <td class="p-3 text-xs min-w-[220px]"><div class="font-bold text-slate-200">${escapeHtml(d.activityFull)}</div></td>
-      <td class="p-3 ${refToolCellClass}">${escapeHtml(d.referenceTool)}</td>
-      <td class="p-3 ${footageCellClass}">${escapeHtml(d.footage)}</td>
-      <td class="p-3 ${equipIdCellClass}">${escapeHtml(d.equipmentId)}</td>
-      <td class="p-3 ${deviceTagCellClass}">${escapeHtml(d.deviceTag)}</td>
-      <td class="p-3 text-xs whitespace-nowrap">
+      <td class="p-3 text-center text-slate-400 font-mono text-xs border-b border-slate-800">${d.index}</td>
+      <td class="p-3 font-mono font-bold text-amber-300 text-xs whitespace-nowrap border-b border-slate-800">${escapeHtml(d.personnelId)}</td>
+      <td class="p-3 whitespace-nowrap font-medium text-slate-100 border-b border-slate-800">${escapeHtml(d.fullName)}</td>
+      <td class="p-3 whitespace-nowrap text-slate-300 text-xs border-b border-slate-800">${escapeHtml(d.supervision)}</td>
+      <td class="p-3 whitespace-nowrap text-slate-300 text-xs border-b border-slate-800">${escapeHtml(d.unit)}</td>
+      <td class="p-3 whitespace-nowrap text-slate-400 text-xs border-b border-slate-800">${escapeHtml(d.role)}</td>
+      <td class="p-3 font-mono text-xs text-amber-400 whitespace-nowrap font-bold border-b border-slate-800">${escapeHtml(d.asett)}</td>
+      <td class="p-3 font-mono text-xs text-cyan-400 whitespace-nowrap font-bold border-b border-slate-800">${escapeHtml(d.oldRebuildable)}</td>
+      <td class="p-3 border-b border-slate-800 ${newRebCellClass}">${escapeHtml(d.newRebuildable)}</td>
+      <td class="p-3 border-b border-slate-800 ${transferCellClass}">${escapeHtml(d.transferInfo)}</td>
+      <td class="p-3 text-xs min-w-[220px] border-b border-slate-800"><div class="font-bold text-slate-200">${escapeHtml(d.activityFull)}</div></td>
+      <td class="p-3 border-b border-slate-800 ${refToolCellClass}">${escapeHtml(d.referenceTool)}</td>
+      <td class="p-3 border-b border-slate-800 ${footageCellClass}">${escapeHtml(d.footage)}</td>
+      <td class="p-3 border-b border-slate-800 ${equipIdCellClass}">${escapeHtml(d.equipmentId)}</td>
+      <td class="p-3 border-b border-slate-800 ${deviceTagCellClass}">${escapeHtml(d.deviceTag)}</td>
+      <td class="p-3 text-xs whitespace-nowrap border-b border-slate-800">
         <span class="font-mono font-bold text-cyan-300">${escapeHtml(d.durationValue)}</span>
         <span class="text-[10px] px-1.5 py-0.5 rounded font-bold mr-1 ${durationBadgeClass}">${escapeHtml(d.durationMethod)}</span>
       </td>
-      <td class="p-3 text-xs text-slate-300 min-w-[200px] max-w-[300px] align-top" title="${escapeHtml(d.notes)}"><div class="whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(d.notes)}</div></td>
-      <td class="p-3 text-xs text-slate-300 min-w-[140px] whitespace-normal">${escapeHtml(d.colleaguesStr)}</td>
-      <td class="p-3 text-center whitespace-nowrap">${photoThumb}</td>
-      <td class="p-3 whitespace-nowrap">
+      <td class="p-3 text-xs text-slate-300 min-w-[200px] max-w-[300px] align-top border-b border-slate-800" title="${escapeHtml(d.notes)}"><div class="whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(d.notes)}</div></td>
+      <td class="p-3 text-xs text-slate-300 min-w-[140px] whitespace-normal border-b border-slate-800">${escapeHtml(d.colleaguesStr)}</td>
+      <td class="p-3 text-center whitespace-nowrap border-b border-slate-800">${photoThumb}</td>
+      <td class="p-3 whitespace-nowrap border-b border-slate-800">
         <div class="font-bold text-slate-200 text-xs">${escapeHtml(d.jalaliDate)}</div>
         <div class="text-[11px] text-slate-400 font-mono">${escapeHtml(d.jalaliTime)}</div>
       </td>
-      <td class="p-3 font-mono text-[11px] text-slate-400 whitespace-nowrap text-right" dir="ltr">${escapeHtml(d.locationStr)}</td>
-      <td class="p-3 text-center whitespace-nowrap sticky left-0 bg-slate-950/90 shadow-md">
+      <td class="p-3 font-mono text-[11px] text-slate-400 whitespace-nowrap text-right border-b border-slate-800" dir="ltr">${escapeHtml(d.locationStr)}</td>
+      <td class="p-3 text-center whitespace-nowrap sticky left-0 z-10 bg-slate-950/95 border-b border-slate-800 shadow-md">
         <div class="flex items-center justify-center gap-1.5">
           <button onclick="showDetailModal('${safeId}')" class="p-1.5 rounded-lg bg-blue-900/40 hover:bg-blue-800 text-blue-300 transition" title="مشاهده کامل">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -6451,7 +6454,129 @@ function renderReportsTable(list) {
     `;
     tbody.appendChild(tr);
   });
+
+  initReportsTableStickyScroll();
+  syncReportsTopScrollbarLayout();
 }
+
+// ==========================================
+// همگام‌سازی نوار اسکرول افقی زیر سربرگ ثابت جدول گزارش‌ها
+// ==========================================
+let _reportsScrollSyncInitialized = false;
+let _reportsScrollSyncLock = false;
+let _reportsTableResizeObserver = null;
+
+function updateReportsScrollButtonsState() {
+  const wrapper = document.getElementById('reportsTableScrollWrapper');
+  const rightBtn = document.getElementById('reportsScrollRightBtn');
+  const leftBtn = document.getElementById('reportsScrollLeftBtn');
+  if (!wrapper) return;
+
+  const maxScroll = Math.max(0, wrapper.scrollWidth - wrapper.clientWidth);
+  if (maxScroll <= 1) {
+    if (rightBtn) rightBtn.disabled = true;
+    if (leftBtn) leftBtn.disabled = true;
+    return;
+  }
+
+  // در مرورگرهای مدرن برای dir="rtl" مقدار scrollLeft بین 0 (منتهی‌الیه راست) تا -maxScroll (منتهی‌الیه چپ) تغییر می‌کند
+  const sl = wrapper.scrollLeft;
+  const atRightEdge = sl >= -2 && sl <= 2;
+  const atLeftEdge = Math.abs(sl) >= maxScroll - 2;
+
+  if (rightBtn) rightBtn.disabled = atRightEdge;
+  if (leftBtn) leftBtn.disabled = atLeftEdge;
+}
+
+function syncReportsTopScrollbarLayout() {
+  const wrapper = document.getElementById('reportsTableScrollWrapper');
+  const table = document.getElementById('reportsMainTable');
+  const headerRow = document.getElementById('reportsTableHeaderRow');
+  const topBarSticky = document.getElementById('reportsTopScrollBarSticky');
+  const topTrack = document.getElementById('reportsTopScrollTrack');
+  const topSpacer = document.getElementById('reportsTopScrollSpacer');
+  const topRow = document.getElementById('reportsTopScrollHeaderRow');
+  if (!wrapper || !table || !headerRow || !topBarSticky || !topTrack || !topSpacer) return;
+
+  if (topRow && topRow.classList.contains('hidden')) return;
+
+  // محاسبه ارتفاع دقیق ردیف سربرگ برای قرار گرفتن نوار دقیقاً زیر آن
+  const headerHeight = Math.ceil(headerRow.getBoundingClientRect().height) || 44;
+  wrapper.style.setProperty('--reports-thead-height', `${headerHeight}px`);
+
+  // تنظیم عرض نوار ثابت دقیقاً برابر عرض قابل مشاهده جدول تا با اسکرول افقی جابه‌جا نشود
+  const visibleWidth = wrapper.clientWidth;
+  if (visibleWidth > 0) {
+    topBarSticky.style.width = `${visibleWidth}px`;
+  }
+
+  // تنظیم عرض spacer داخلی به‌طوری‌که حداکثر جابه‌جایی اسکرول نوار بالایی دقیقاً برابر جدول اصلی باشد (۱ به ۱)
+  const maxWrapScroll = Math.max(0, table.scrollWidth - wrapper.clientWidth);
+  const trackWidth = topTrack.clientWidth;
+  if (trackWidth > 0) {
+    topSpacer.style.width = `${Math.max(trackWidth, trackWidth + maxWrapScroll)}px`;
+  } else {
+    topSpacer.style.width = `${table.scrollWidth}px`;
+  }
+
+  _reportsScrollSyncLock = true;
+  topTrack.scrollLeft = wrapper.scrollLeft;
+  _reportsScrollSyncLock = false;
+  updateReportsScrollButtonsState();
+}
+
+function initReportsTableStickyScroll() {
+  const wrapper = document.getElementById('reportsTableScrollWrapper');
+  const table = document.getElementById('reportsMainTable');
+  const topTrack = document.getElementById('reportsTopScrollTrack');
+  if (!wrapper || !topTrack) return;
+
+  if (!_reportsScrollSyncInitialized) {
+    _reportsScrollSyncInitialized = true;
+
+    wrapper.addEventListener('scroll', () => {
+      if (_reportsScrollSyncLock) return;
+      _reportsScrollSyncLock = true;
+      topTrack.scrollLeft = wrapper.scrollLeft;
+      _reportsScrollSyncLock = false;
+      updateReportsScrollButtonsState();
+    }, { passive: true });
+
+    topTrack.addEventListener('scroll', () => {
+      if (_reportsScrollSyncLock) return;
+      _reportsScrollSyncLock = true;
+      wrapper.scrollLeft = topTrack.scrollLeft;
+      _reportsScrollSyncLock = false;
+      updateReportsScrollButtonsState();
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+      requestAnimationFrame(syncReportsTopScrollbarLayout);
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      _reportsTableResizeObserver = new ResizeObserver(() => {
+        requestAnimationFrame(syncReportsTopScrollbarLayout);
+      });
+      _reportsTableResizeObserver.observe(wrapper);
+      if (table) _reportsTableResizeObserver.observe(table);
+    }
+  }
+
+  requestAnimationFrame(() => {
+    syncReportsTopScrollbarLayout();
+    setTimeout(syncReportsTopScrollbarLayout, 80);
+  });
+}
+
+function scrollReportsTableBy(delta) {
+  const wrapper = document.getElementById('reportsTableScrollWrapper');
+  if (!wrapper) return;
+  wrapper.scrollBy({ left: delta, behavior: 'smooth' });
+}
+
+window.scrollReportsTableBy = scrollReportsTableBy;
+window.syncReportsTopScrollbarLayout = syncReportsTopScrollbarLayout;
 
 function showDetailModal(id) {
   const record = (window.AppState.allReports || []).find((r) => String(r.id) === String(id));
@@ -9175,6 +9300,12 @@ function showAdminTab(tabName) {
     const el = document.getElementById('adminTabReports');
     if (el) el.classList.remove('hidden');
     if (btnReports) btnReports.className = activeClass;
+    if (typeof syncReportsTopScrollbarLayout === 'function') {
+      requestAnimationFrame(() => {
+        syncReportsTopScrollbarLayout();
+        setTimeout(syncReportsTopScrollbarLayout, 80);
+      });
+    }
   } else if (tabName === 'orgManage' && canOrg) {
     const el = document.getElementById('adminTabOrg');
     if (el) el.classList.remove('hidden');

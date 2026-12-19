@@ -800,8 +800,71 @@
       border-bottom: 2px solid #94a3b8 !important;
     }
     html:not(.dark) td.sticky.bg-slate-950\/90,
+    html:not(.dark) td.sticky.bg-slate-950\/95,
     html:not(.dark) th.sticky.bg-slate-950 {
       background-color: #f8fafc !important;
+    }
+    /* استایل سربرگ ثابت و نوار اسکرول افقی بالای جدول گزارش‌ها */
+    #reportsMainTable thead #reportsTableHeaderRow th {
+      background-color: #020617;
+      box-shadow: inset 0 -1px 0 #334155;
+    }
+    #reportsMainTable thead #reportsTableHeaderRow th.sticky {
+      background-color: #020617;
+    }
+    html:not(.dark) #reportsMainTable thead #reportsTableHeaderRow th {
+      background-color: #e2e8f0 !important;
+      color: #0f172a !important;
+      box-shadow: inset 0 -2px 0 #94a3b8;
+    }
+    html:not(.dark) #reportsMainTable thead #reportsTableHeaderRow th.sticky {
+      background-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    #reportsTopScrollBarSticky {
+      background-color: #0f172a;
+      border-bottom: 2px solid #334155;
+    }
+    html:not(.dark) #reportsTopScrollBarSticky {
+      background-color: #f1f5f9 !important;
+      border-bottom: 2px solid #94a3b8 !important;
+    }
+    html:not(.dark) #reportsTopScrollBarSticky button {
+      background-color: #e2e8f0 !important;
+      color: #0f172a !important;
+      border-color: #94a3b8 !important;
+    }
+    html:not(.dark) #reportsTopScrollBarSticky button:hover:not(:disabled) {
+      background-color: #cbd5e1 !important;
+    }
+    #reportsTopScrollTrack::-webkit-scrollbar {
+      height: 11px;
+    }
+    #reportsTopScrollTrack::-webkit-scrollbar-track {
+      background: #1e293b;
+      border-radius: 999px;
+    }
+    html:not(.dark) #reportsTopScrollTrack::-webkit-scrollbar-track {
+      background: #cbd5e1 !important;
+    }
+    #reportsTopScrollTrack::-webkit-scrollbar-thumb {
+      background: linear-gradient(90deg, #d97706, #f59e0b);
+      border-radius: 999px;
+      border: 2px solid #1e293b;
+    }
+    #reportsTopScrollTrack::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+    }
+    html:not(.dark) #reportsTopScrollTrack::-webkit-scrollbar-thumb {
+      background: linear-gradient(90deg, #475569, #334155) !important;
+      border-color: #cbd5e1 !important;
+    }
+    #reportsTopScrollTrack {
+      scrollbar-width: auto;
+      scrollbar-color: #f59e0b #1e293b;
+    }
+    html:not(.dark) #reportsTopScrollTrack {
+      scrollbar-color: #475569 #cbd5e1;
     }
     html:not(.dark) tr.border-slate-800 {
       border-bottom-color: #e2e8f0 !important;
@@ -1157,7 +1220,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.4</span>
+              <span id="appHeaderVersionBadge">v3.3.5</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -2050,34 +2113,51 @@
         </div>
       </div>
 
-      <!-- جدول ریسپانسیو گزارش‌ها با نمایش تفکیک‌شده تمامی فیلدهای ثبت‌شده در صفحه اصلی -->
+      <!-- جدول ریسپانسیو گزارش‌ها با سربرگ ثابت، اسکرول عمودی و نوار انتقال افقی زیر سربرگ -->
       <div class="bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-hidden w-full">
-        <div class="overflow-x-auto custom-scroll w-full">
-          <table class="w-full text-right text-xs">
-            <thead class="bg-slate-950/90 text-slate-300 border-b border-slate-800 font-bold select-none">
-              <tr>
-                <th class="p-3 text-center w-12 shrink-0">#</th>
-                <th class="p-3 whitespace-nowrap">شماره پرسنلی مجری</th>
-                <th class="p-3 whitespace-nowrap">نام و نام خانوادگی</th>
-                <th class="p-3 whitespace-nowrap">سرپرستی</th>
-                <th class="p-3 whitespace-nowrap">واحد</th>
-                <th class="p-3 whitespace-nowrap">سمت سازمانی</th>
-                <th class="p-3 whitespace-nowrap font-mono">ASETT ID</th>
-                <th class="p-3 whitespace-nowrap font-mono">Rebuildable ID قبلی</th>
-                <th class="p-3 whitespace-nowrap font-mono">Rebuildable ID جدید</th>
-                <th class="p-3 whitespace-nowrap min-w-[160px]">مقصد / توضیحات انتقال</th>
-                <th class="p-3 whitespace-nowrap min-w-[220px]">نوع اقدام / فعالیت و زمان</th>
-                <th class="p-3 whitespace-nowrap font-mono">شماره مرجع (Config/Calib)</th>
-                <th class="p-3 whitespace-nowrap">متراژ (متر)</th>
-                <th class="p-3 whitespace-nowrap font-mono">شناسه تجهیز</th>
-                <th class="p-3 whitespace-nowrap font-mono">تگ تجهیز</th>
-                <th class="p-3 whitespace-nowrap min-w-[150px]">مدت زمان (دستی/اتوماتیک)</th>
-                <th class="p-3 min-w-[180px]">توضیحات تکمیلی</th>
-                <th class="p-3 min-w-[140px]">همکاران همراه</th>
-                <th class="p-3 text-center whitespace-nowrap">تصویر تجهیز و محیط کار</th>
-                <th class="p-3 whitespace-nowrap">زمان و تاریخ ثبت</th>
-                <th class="p-3 whitespace-nowrap min-w-[150px]">موقعیت مکانی خودکار</th>
-                <th class="p-3 text-center whitespace-nowrap sticky left-0 bg-slate-950 shadow-md">عملیات</th>
+        <div id="reportsTableScrollWrapper" dir="rtl" class="overflow-auto custom-scroll w-full max-h-[65vh] sm:max-h-[70vh] relative" style="--reports-thead-height: 44px;">
+          <table id="reportsMainTable" class="w-full text-right text-xs border-separate border-spacing-0">
+            <thead class="text-slate-300 font-bold select-none">
+              <tr id="reportsTableHeaderRow">
+                <th class="sticky top-0 z-30 p-3 text-center w-12 shrink-0 bg-slate-950 border-b border-slate-700">#</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap bg-slate-950 border-b border-slate-700">شماره پرسنلی مجری</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap bg-slate-950 border-b border-slate-700">نام و نام خانوادگی</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap bg-slate-950 border-b border-slate-700">سرپرستی</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap bg-slate-950 border-b border-slate-700">واحد</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap bg-slate-950 border-b border-slate-700">سمت سازمانی</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">ASETT ID</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">Rebuildable ID قبلی</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">Rebuildable ID جدید</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap min-w-[160px] bg-slate-950 border-b border-slate-700">مقصد / توضیحات انتقال</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap min-w-[220px] bg-slate-950 border-b border-slate-700">نوع اقدام / فعالیت و زمان</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">شماره مرجع (Config/Calib)</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap bg-slate-950 border-b border-slate-700">متراژ (متر)</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">شناسه تجهیز</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">تگ تجهیز</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap min-w-[150px] bg-slate-950 border-b border-slate-700">مدت زمان (دستی/اتوماتیک)</th>
+                <th class="sticky top-0 z-30 p-3 min-w-[180px] bg-slate-950 border-b border-slate-700">توضیحات تکمیلی</th>
+                <th class="sticky top-0 z-30 p-3 min-w-[140px] bg-slate-950 border-b border-slate-700">همکاران همراه</th>
+                <th class="sticky top-0 z-30 p-3 text-center whitespace-nowrap bg-slate-950 border-b border-slate-700">تصویر تجهیز و محیط کار</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap bg-slate-950 border-b border-slate-700">زمان و تاریخ ثبت</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap min-w-[150px] bg-slate-950 border-b border-slate-700">موقعیت مکانی خودکار</th>
+                <th class="sticky top-0 left-0 z-40 p-3 text-center whitespace-nowrap bg-slate-950 border-b border-slate-700 shadow-md">عملیات</th>
+              </tr>
+              <tr id="reportsTopScrollHeaderRow" class="hidden">
+                <th colspan="22" class="sticky z-20 p-0 bg-slate-900 font-normal" style="top: var(--reports-thead-height, 44px);">
+                  <div id="reportsTopScrollBarSticky" class="sticky right-0 flex items-center gap-2 px-2 py-1.5 w-full box-border">
+                    <button type="button" id="reportsScrollRightBtn" onclick="scrollReportsTableBy(360)" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 border border-slate-600 text-[11px] font-bold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="انتقال جدول به سمت راست">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                      <span class="hidden sm:inline">راست</span>
+                    </button>
+                    <div id="reportsTopScrollTrack" dir="rtl" class="flex-1 overflow-x-auto overflow-y-hidden h-3.5 min-w-0" title="نوار انتقال به چپ و راست بین ستون‌های جدول">
+                      <div id="reportsTopScrollSpacer" class="h-px"></div>
+                    </div>
+                    <button type="button" id="reportsScrollLeftBtn" onclick="scrollReportsTableBy(-360)" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 border border-slate-600 text-[11px] font-bold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="انتقال جدول به سمت چپ">
+                      <span class="hidden sm:inline">چپ</span>
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                    </button>
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody id="reportsTableBody">
@@ -3657,7 +3737,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">نگارش پروژه:</span>
-            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.4</span>
+            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.5</span>
           </div>
           <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition cursor-pointer shadow">
             <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -3922,6 +4002,6 @@
   <!-- بارگذاری اطلاعات اولیه پرسنل از فایل استخراج‌شده از اکسل -->
   <script src="personnel-data.js?v=3"></script>
   <!-- بارگذاری هسته منطق و عملیات مرکزی سیستم -->
-  <script src="app.js?v=3.3.4"></script>
+  <script src="app.js?v=3.3.5"></script>
 </body>
 </html>
