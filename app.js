@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.2';
+var APP_VERSION = '3.3.3';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -990,6 +990,7 @@ window.applyMatchedPersonnelToHome = applyMatchedPersonnelToHome;
 // ۴. منطق فیلدهای شرطی نوار کشویی (Select) و افزودن فعالیت (دکمه ADD)
 // ==========================================
 window._warehouseTransferActive = false;
+window._activeTransferPreset = null;
 
 function getOperatorServiceUnitLabel() {
   const op = window.AppState && window.AppState.operator ? window.AppState.operator : {};
@@ -1000,6 +1001,27 @@ function getWarehouseDescriptionForOperator() {
   const unit = getOperatorServiceUnitLabel();
   return unit ? `انبارک ${unit}` : 'انبارک قسمت';
 }
+
+const DISASSEMBLY_TRANSFER_PRESETS = {
+  warehouse: {
+    type: 'warehouse',
+    code: 'AU-00000',
+    label: 'انتقال به انبار',
+    getDescription: () => getWarehouseDescriptionForOperator(),
+  },
+  electronics_lab: {
+    type: 'electronics_lab',
+    code: 'AU-0000100',
+    label: 'انتقال به آزمایشگاه الکترونیک',
+    getDescription: () => 'آزمایشگاه الکترونیک',
+  },
+  repair_shop: {
+    type: 'repair_shop',
+    code: 'AU-0000200',
+    label: 'انتقال به تعمیرگاه',
+    getDescription: () => 'تعمیرگاه',
+  },
+};
 
 function updateNewRebuildableOldHint() {
   const hintEl = document.getElementById('newRebuildableOldHint');
@@ -1016,6 +1038,7 @@ function updateNewRebuildableOldHint() {
 
 function clearWarehouseTransfer(clearInput = true) {
   window._warehouseTransferActive = false;
+  window._activeTransferPreset = null;
   const notice = document.getElementById('warehouseTransferNotice');
   if (notice) notice.classList.add('hidden');
   if (clearInput) {
@@ -1027,34 +1050,58 @@ function clearWarehouseTransfer(clearInput = true) {
 function handleNewRebuildableInput() {
   const newRebInput = document.getElementById('newRebuildableInput');
   const val = (newRebInput ? newRebInput.value : '').trim();
-  if (window._warehouseTransferActive && val.toUpperCase() !== 'AU-00000') {
+  const active = window._activeTransferPreset;
+  if (active && val.toUpperCase() !== active.code.toUpperCase()) {
     window._warehouseTransferActive = false;
+    window._activeTransferPreset = null;
     const notice = document.getElementById('warehouseTransferNotice');
     if (notice) notice.classList.add('hidden');
   }
 }
 
-function applyTransferToWarehouse() {
+function applyTransferPreset(presetKey) {
   const select = document.getElementById('activityTypeSelect');
   const actVal = select ? select.value : '';
   if (actVal !== 'دمونتاژ تجهیزات') {
     return;
   }
+  const preset = DISASSEMBLY_TRANSFER_PRESETS[presetKey];
+  if (!preset) return;
+
+  const description = preset.getDescription();
   const newRebInput = document.getElementById('newRebuildableInput');
   if (newRebInput) {
-    newRebInput.value = 'AU-00000';
+    newRebInput.value = preset.code;
   }
   window._warehouseTransferActive = true;
-  const warehouseDesc = getWarehouseDescriptionForOperator();
+  window._activeTransferPreset = {
+    type: preset.type,
+    code: preset.code,
+    label: preset.label,
+    description,
+  };
+
   const notice = document.getElementById('warehouseTransferNotice');
   const noticeText = document.getElementById('warehouseTransferNoticeText');
   if (noticeText) {
-    noticeText.textContent = `انتقال به انبار فعال شد: AU-00000 | توضیحات پس از ثبت: «${warehouseDesc}»`;
+    noticeText.textContent = `${preset.label} فعال شد: ${preset.code} | توضیحات پس از ثبت: «${description}»`;
   }
   if (notice) notice.classList.remove('hidden');
   if (typeof showToast === 'function') {
-    showToast(`مقدار AU-00000 و توضیحات «${warehouseDesc}» آماده ثبت شد.`, 'info');
+    showToast(`${preset.label}: مقدار ${preset.code} و توضیحات «${description}» آماده ثبت شد.`, 'info');
   }
+}
+
+function applyTransferToWarehouse() {
+  return applyTransferPreset('warehouse');
+}
+
+function applyTransferToElectronicsLab() {
+  return applyTransferPreset('electronics_lab');
+}
+
+function applyTransferToRepairShop() {
+  return applyTransferPreset('repair_shop');
 }
 
 function collectRebuildableReplacements(activities, defaultAsett, defaultRebuildable) {
@@ -1152,7 +1199,7 @@ function handleActivityChange() {
   const footageGroup = document.getElementById('footageGroup');
   const customGroup = document.getElementById('customActivityGroup');
   const newRebuildableGroup = document.getElementById('newRebuildableGroup');
-  const transferBtn = document.getElementById('transferToWarehouseBtn');
+  const transferButtons = document.getElementById('disassemblyTransferButtons');
   const newRebInput = document.getElementById('newRebuildableInput');
 
   if (equipIdGroup) equipIdGroup.classList.add('hidden');
@@ -1160,7 +1207,7 @@ function handleActivityChange() {
   if (footageGroup) footageGroup.classList.add('hidden');
   if (customGroup) customGroup.classList.add('hidden');
   if (newRebuildableGroup) newRebuildableGroup.classList.add('hidden');
-  if (transferBtn) transferBtn.classList.add('hidden');
+  if (transferButtons) transferButtons.classList.add('hidden');
 
   const equipInput = document.getElementById('equipmentIdInput');
   const deviceTag = document.getElementById('deviceTagInput');
@@ -1183,9 +1230,9 @@ function handleActivityChange() {
       updateNewRebuildableOldHint();
     }
     if (val === 'دمونتاژ تجهیزات') {
-      if (transferBtn) transferBtn.classList.remove('hidden');
+      if (transferButtons) transferButtons.classList.remove('hidden');
     } else {
-      if (window._warehouseTransferActive) {
+      if (window._warehouseTransferActive || window._activeTransferPreset) {
         clearWarehouseTransfer(true);
       }
     }
@@ -1275,19 +1322,22 @@ function addSelectedActivity() {
       const assetRecordId = selOptMeta ? (selOptMeta.getAttribute('data-id') || '').trim() : '';
       const assetFromOpt = selOptMeta ? (selOptMeta.getAttribute('data-asset') || '').trim() : '';
       const asettInputVal = (document.getElementById('asettInput')?.value || '').trim();
-      const isWarehouseTransfer = (
+      const activePreset = window._activeTransferPreset;
+      const isQuickTransfer = (
         val === 'دمونتاژ تجهیزات' &&
-        window._warehouseTransferActive &&
-        newRebVal.toUpperCase() === 'AU-00000'
+        activePreset &&
+        newRebVal.toUpperCase() === activePreset.code.toUpperCase()
       );
 
       conditionalFields.oldRebuildable = rebuildableVal;
-      conditionalFields.newRebuildable = isWarehouseTransfer ? 'AU-00000' : newRebVal;
+      conditionalFields.newRebuildable = isQuickTransfer ? activePreset.code : newRebVal;
       if (assetRecordId) conditionalFields.assetRecordId = assetRecordId;
       if (assetFromOpt || asettInputVal) conditionalFields.asset = assetFromOpt || asettInputVal;
-      if (isWarehouseTransfer) {
+      if (isQuickTransfer) {
         conditionalFields.transferredToWarehouse = true;
-        conditionalFields.warehouseDescription = getWarehouseDescriptionForOperator();
+        conditionalFields.transferType = activePreset.type;
+        conditionalFields.transferLabel = activePreset.label;
+        conditionalFields.warehouseDescription = activePreset.description;
       }
     }
   } else if (
@@ -1497,7 +1547,8 @@ function renderAddedActivitiesList() {
       if (act.conditionalFields.newRebuildable) {
         if (act.conditionalFields.transferredToWarehouse) {
           const whDesc = act.conditionalFields.warehouseDescription || 'انبارک قسمت';
-          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-500/60 text-[11px] font-bold text-amber-200 max-w-full break-words whitespace-normal">انتقال به انبار → <span class="font-mono">AU-00000</span> (${escapeHtml(whDesc)})</span>`;
+          const trLabel = act.conditionalFields.transferLabel || 'انتقال به انبار';
+          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-500/60 text-[11px] font-bold text-amber-200 max-w-full break-words whitespace-normal">${escapeHtml(trLabel)} → <span class="font-mono">${escapeHtml(act.conditionalFields.newRebuildable)}</span> (${escapeHtml(whDesc)})</span>`;
         } else {
           detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/60 text-[11px] font-bold text-emerald-300 font-mono">Rebuildable جدید: ${escapeHtml(act.conditionalFields.newRebuildable)}</span>`;
         }
@@ -2312,6 +2363,9 @@ window.handleActivityChange = handleActivityChange;
 window.addSelectedActivity = addSelectedActivity;
 window.handleNewRebuildableInput = handleNewRebuildableInput;
 window.applyTransferToWarehouse = applyTransferToWarehouse;
+window.applyTransferToElectronicsLab = applyTransferToElectronicsLab;
+window.applyTransferToRepairShop = applyTransferToRepairShop;
+window.applyTransferPreset = applyTransferPreset;
 window.clearWarehouseTransfer = clearWarehouseTransfer;
 window.removeAddedActivity = removeAddedActivity;
 window.renderAddedActivitiesList = renderAddedActivitiesList;
@@ -3897,7 +3951,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.2 called');
+  console.log('resetGraphForm v3.3.3 called');
   
   const safeSet = (id, val) => {
     try {
@@ -6030,7 +6084,7 @@ function getReportRowData(r, idx) {
       if (c.referenceTool) parts.push(`مرجع: ${c.referenceTool}`);
       if (c.newRebuildable) {
         if (c.transferredToWarehouse) {
-          parts.push(`انتقال به انبار → ${c.newRebuildable} (${c.warehouseDescription || 'انبارک قسمت'})`);
+          parts.push(`${c.transferLabel || 'انتقال به انبار'} → ${c.newRebuildable} (${c.warehouseDescription || 'انبارک قسمت'})`);
         } else {
           parts.push(`Rebuildable جدید: ${c.newRebuildable}`);
         }
@@ -6050,7 +6104,7 @@ function getReportRowData(r, idx) {
     if (cond.referenceTool) parts.push(`مرجع: ${cond.referenceTool}`);
     if (cond.newRebuildable) {
       if (cond.transferredToWarehouse) {
-        parts.push(`انتقال به انبار → ${cond.newRebuildable} (${cond.warehouseDescription || 'انبارک قسمت'})`);
+        parts.push(`${cond.transferLabel || 'انتقال به انبار'} → ${cond.newRebuildable} (${cond.warehouseDescription || 'انبارک قسمت'})`);
       } else {
         parts.push(`Rebuildable جدید: ${cond.newRebuildable}`);
       }
@@ -6341,7 +6395,7 @@ function showDetailModal(id) {
         if (act.conditionalFields.referenceTool) conds += ` - مرجع: ${act.conditionalFields.referenceTool}`;
         if (act.conditionalFields.newRebuildable) {
           if (act.conditionalFields.transferredToWarehouse) {
-            conds += ` - انتقال به انبار: ${act.conditionalFields.newRebuildable} (${act.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
+            conds += ` - ${act.conditionalFields.transferLabel || 'انتقال به انبار'}: ${act.conditionalFields.newRebuildable} (${act.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
           } else {
             conds += ` - Rebuildable جدید: ${act.conditionalFields.newRebuildable}`;
           }
@@ -6379,7 +6433,7 @@ function showDetailModal(id) {
       if (record.conditionalFields.deviceTag) conditionRows += ` (تگ: ${record.conditionalFields.deviceTag} - مرجع: ${record.conditionalFields.referenceTool})`;
       if (record.conditionalFields.newRebuildable) {
         if (record.conditionalFields.transferredToWarehouse) {
-          conditionRows += ` (انتقال به انبار: ${record.conditionalFields.newRebuildable} - ${record.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
+          conditionRows += ` (${record.conditionalFields.transferLabel || 'انتقال به انبار'}: ${record.conditionalFields.newRebuildable} - ${record.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
         } else {
           conditionRows += ` (Rebuildable جدید: ${record.conditionalFields.newRebuildable})`;
         }
@@ -9890,6 +9944,9 @@ window.renderAddedActivitiesList = renderAddedActivitiesList;
 window.handleActivityChange = handleActivityChange;
 window.handleNewRebuildableInput = handleNewRebuildableInput;
 window.applyTransferToWarehouse = applyTransferToWarehouse;
+window.applyTransferToElectronicsLab = applyTransferToElectronicsLab;
+window.applyTransferToRepairShop = applyTransferToRepairShop;
+window.applyTransferPreset = applyTransferPreset;
 window.clearWarehouseTransfer = clearWarehouseTransfer;
 window.openPhotoViewerModal = openPhotoViewerModal;
 window.closePhotoViewerModal = closePhotoViewerModal;

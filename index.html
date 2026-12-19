@@ -124,6 +124,9 @@
     window.selectRebuildableOption = window.selectRebuildableOption || function() {};
     window.handleNewRebuildableInput = window.handleNewRebuildableInput || function() {};
     window.applyTransferToWarehouse = window.applyTransferToWarehouse || function() {};
+    window.applyTransferToElectronicsLab = window.applyTransferToElectronicsLab || function() {};
+    window.applyTransferToRepairShop = window.applyTransferToRepairShop || function() {};
+    window.applyTransferPreset = window.applyTransferPreset || function() {};
     window.clearWarehouseTransfer = window.clearWarehouseTransfer || function() {};
     window.cancelPwaExit = window.cancelPwaExit || function() {};
     window.confirmPwaExit = window.confirmPwaExit || function() {};
@@ -691,8 +694,15 @@
       border-color: #f59e0b !important;
       color: #78350f !important;
     }
+    html:not(.dark) #transferToWarehouseBtn,
+    html:not(.dark) #transferToLabBtn,
+    html:not(.dark) #transferToRepairShopBtn {
+      color: #ffffff !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+    }
     html:not(.dark) #transferToWarehouseBtn {
       color: #090d16 !important;
+      text-shadow: none !important;
     }
     html:not(.dark) #scanCameraLabel {
       color: #ef4444 !important;
@@ -1142,7 +1152,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.2</span>
+              <span id="appHeaderVersionBadge">v3.3.3</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -1497,15 +1507,25 @@
               </label>
               <span id="newRebuildableOldHint" class="hidden text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700 break-all"></span>
             </div>
-            <div class="flex flex-col sm:flex-row items-stretch gap-2">
-              <input type="text" id="newRebuildableInput" oninput="handleNewRebuildableInput()" placeholder="شماره Rebuildable جدید را وارد کنید..." dir="ltr" class="flex-1 min-w-0 bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-mono text-left text-slate-100 outline-none">
-              <button type="button" id="transferToWarehouseBtn" onclick="applyTransferToWarehouse()" class="hidden shrink-0 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                <span>انتقال به انبار</span>
-              </button>
+            <div class="space-y-2">
+              <input type="text" id="newRebuildableInput" oninput="handleNewRebuildableInput()" placeholder="شماره Rebuildable جدید را وارد کنید..." dir="ltr" class="w-full min-w-0 bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-mono text-left text-slate-100 outline-none">
+              <div id="disassemblyTransferButtons" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button type="button" id="transferToWarehouseBtn" onclick="applyTransferToWarehouse()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-[11px] sm:text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                  <span>انتقال به انبار</span>
+                </button>
+                <button type="button" id="transferToLabBtn" onclick="applyTransferToElectronicsLab()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 active:scale-95 text-white font-black text-[11px] sm:text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg>
+                  <span>انتقال به آزمایشگاه الکترونیک</span>
+                </button>
+                <button type="button" id="transferToRepairShopBtn" onclick="applyTransferToRepairShop()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 active:scale-95 text-white font-black text-[11px] sm:text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+                  <span>انتقال به تعمیرگاه</span>
+                </button>
+              </div>
             </div>
             <div id="warehouseTransferNotice" class="hidden p-2.5 rounded-xl bg-amber-950/70 border border-amber-500/50 text-[11px] font-bold text-amber-200 leading-relaxed flex items-center justify-between gap-2 flex-wrap">
-              <span id="warehouseTransferNoticeText" class="break-words">انتقال به انبار فعال شد: مقدار جدید AU-00000</span>
+              <span id="warehouseTransferNoticeText" class="break-words">انتقال فعال شد</span>
               <button type="button" onclick="clearWarehouseTransfer(true)" class="text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer shrink-0">لغو</button>
             </div>
             <p class="text-[11px] text-cyan-200/80 leading-relaxed">
@@ -3626,7 +3646,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">نگارش پروژه:</span>
-            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.2</span>
+            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.3</span>
           </div>
           <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition cursor-pointer shadow">
             <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -3891,6 +3911,6 @@
   <!-- بارگذاری اطلاعات اولیه پرسنل از فایل استخراج‌شده از اکسل -->
   <script src="personnel-data.js?v=3"></script>
   <!-- بارگذاری هسته منطق و عملیات مرکزی سیستم -->
-  <script src="app.js?v=3.3.2"></script>
+  <script src="app.js?v=3.3.3"></script>
 </body>
 </html>
