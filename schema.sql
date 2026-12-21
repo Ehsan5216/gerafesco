@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS admins (
 CREATE TABLE IF NOT EXISTS assets (
   id TEXT PRIMARY KEY,
   asset TEXT NOT NULL,
+  asset_short TEXT NOT NULL DEFAULT '',
   rebuildable TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   supervision TEXT NOT NULL DEFAULT '',

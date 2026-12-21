@@ -41,7 +41,7 @@ interface AdminSession {
   permissions: AdminPermissions;
 }
 
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.3.9';
 const ORG_STRUCTURE_VERSION = 'v3_telecom_tech_workshops';
 
 const DEFAULT_SUPERVISIONS = [
@@ -74,6 +74,7 @@ const DEFAULT_ASSETS = [
   {
     id: 'def_41030DEMO_SD14',
     asset: '41030DEMO',
+    assetShort: '',
     rebuildable: 'SD#14',
     description: 'دتکتور دوداتاق برق  سرپرستی مخابرات   واحد:واحد اعلام حریق',
     supervision: 'سرپرستی مخابرات',
@@ -84,6 +85,7 @@ const DEFAULT_ASSETS = [
   {
     id: 'def_14031DEM0_HD15',
     asset: '14031DEM0',
+    assetShort: '',
     rebuildable: 'HD#15',
     description: 'دتکتور حرارت اتاق برق  سرپریتی مخابرات   واحد اعلام حریق',
     supervision: 'سرپرستی مخابرات',
@@ -91,6 +93,64 @@ const DEFAULT_ASSETS = [
     createdAt: '2026-09-30T00:00:00.000Z',
     importedFromExcel: false,
   },
+];
+
+const AB_EXCEL_ASSETS = [
+  { id: 'ab_row_04_AU_320001', asset: 'EP-OP-02-CAM-01', assetShort: 'EP-OP-02', rebuildable: 'AU-320001', description: 'دوربین سالن تعمیر گاه مکانیک کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_05_AU_320002', asset: 'EP-OP-02-CAM-02', assetShort: 'EP-OP-02', rebuildable: 'AU-320002', description: 'دوربین ضلع شمال غربی ساختمان تعمیر گاه مکانیک کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_06_AU_320003', asset: 'EP-OP-02-CAM-03', assetShort: 'EP-OP-02', rebuildable: 'AU-320003', description: 'دوربین سمت شمال شرقی ساختمان تعمیر گاه مکانیک کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_07_AU_320004', asset: 'EP-OP-05-CAM-01', assetShort: 'EP-OP-05', rebuildable: 'AU-320004', description: 'دوربین پمپ های هیدروژن پلنت کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_08_AU_320005', asset: 'EP-OP-05-CAM-02', assetShort: 'EP-OP-05', rebuildable: 'AU-320005', description: 'دوربین ضلع شمال غربی ساختمان هیدروژن پلنت کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_09_AU_320006', asset: 'EP-OP-05-CAM-03', assetShort: 'EP-OP-05', rebuildable: 'AU-320006', description: 'دوربین سالن الکترو لیزر کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_10_AU_320007', asset: 'EP-OP-05-CAM-04', assetShort: 'EP-OP-05', rebuildable: 'AU-320007', description: 'دوربین درب ورودی ضلع شمال شرقی ساختمان هیدروژن پلنت  کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_11_AU_320008', asset: 'EP-OP-05-CAM-05', assetShort: 'EP-OP-05', rebuildable: 'AU-320008', description: 'دوربین ضلع جنوب شرقی ساختمان هیدروژن پلنت تانک H2-N2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_12_AU_320016', asset: 'EP-OP-20-CAM-01', assetShort: 'EP-OP-20', rebuildable: 'AU-320016', description: 'دوربین کنار جاده سمت سرباره کنورتور کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_13_AU_320017', asset: 'EP-OP-09-CAM-01', assetShort: 'EP-OP-09', rebuildable: 'AU-320017', description: 'دوربین پایپ رک شمال محوطه اکومولاتور کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_14_AU_320018', asset: 'EP-OP-09-CAM-02', assetShort: 'EP-OP-09', rebuildable: 'AU-320018', description: 'دوربین پایپ رک جنوب شرقی محوطه اکومولاتور کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_15_AU_320019', asset: 'EP-OP-09-CAM-03', assetShort: 'EP-OP-09', rebuildable: 'AU-320019', description: 'دوربین پایپ رک شمال محوطه اکومولاتور برج خنک کننده کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_16_AU_320020', asset: 'EP-OP-09-CAM-04', assetShort: 'EP-OP-09', rebuildable: 'AU-320020', description: 'دوربین اسکروبر1-2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_17_AU_320021', asset: 'EP-OP-09-CAM-05', assetShort: 'EP-OP-09', rebuildable: 'AU-320021', description: 'دوربین طرح نسیم کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_18_AU_320022', asset: 'EP-OP-09-CAM-06', assetShort: 'EP-OP-09', rebuildable: 'AU-320022', description: 'دوربین اطفاء حریق کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_19_AU_320023', asset: 'EP-OP-09-CAM-07', assetShort: 'EP-OP-09', rebuildable: 'AU-320023', description: 'دوربین اسکروبر3-6 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_20_AU_320024', asset: 'EP-OP-28-CAM-01', assetShort: 'EP-OP-28', rebuildable: 'AU-320024', description: 'دوربین SEAH8 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_21_AU_320025', asset: 'EP-OP-28-CAM-02', assetShort: 'EP-OP-28', rebuildable: 'AU-320025', description: 'دوربینSEAH7 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_22_AU_320026', asset: 'EP-OP-28-CAM-03', assetShort: 'EP-OP-28', rebuildable: 'AU-320026', description: 'دوربین 9RP همکف ورودی   K250  کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_23_AU_320027', asset: 'EP-OP-28-CAM-04', assetShort: 'EP-OP-28', rebuildable: 'AU-320027', description: 'دوربین طبقه اول  سالن کمپرسور خانه  K250-6 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_24_AU_320028', asset: 'EP-OP-28-CAM-05', assetShort: 'EP-OP-28', rebuildable: 'AU-320028', description: 'دوربین طبقه اول  سالن کمپرسور خانه  K250-1  کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_25_AU_320029', asset: 'EP-OP-28-CAM-06', assetShort: 'EP-OP-28', rebuildable: 'AU-320029', description: 'دوربین اتاق فرمان  کمپرسور خانه کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_26_AU_320030', asset: 'EP-OP-04-CAM-01', assetShort: 'EP-OP-04', rebuildable: 'AU-320030', description: 'دوربین اتاق فرمان توسعه کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_27_AU_320031', asset: 'EP-OP-04-CAM-02', assetShort: 'EP-OP-04', rebuildable: 'AU-320031', description: 'دوربین KTK7 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_28_AU_320032', asset: 'EP-OP-04-CAM-03', assetShort: 'EP-OP-04', rebuildable: 'AU-320032', description: 'دوربین سالن پاور سنتر کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_29_AU_320033', asset: 'EP-OP-04-CAM-04', assetShort: 'EP-OP-04', rebuildable: 'AU-320033', description: 'دوربین اتاق  PLC توسعه کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_30_AU_320034', asset: 'EP-OP-04-CAM-05', assetShort: 'EP-OP-04', rebuildable: 'AU-320034', description: 'دوربین اتاق والو B1 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_31_AU_320035', asset: 'EP-OP-04-CAM-06', assetShort: 'EP-OP-04', rebuildable: 'AU-320035', description: 'دوربین پمپ های H3-H4 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_32_AU_320036', asset: 'EP-OP-04-CAM-07', assetShort: 'EP-OP-04', rebuildable: 'AU-320036', description: 'دوربین k1700_1&2&3&4 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_33_AU_320037', asset: 'EP-OP-04-CAM-08', assetShort: 'EP-OP-04', rebuildable: 'AU-320037', description: 'دوربین TD1&2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_34_AU_320038', asset: 'EP-OP-04-CAM-09', assetShort: 'EP-OP-04', rebuildable: 'AU-320038', description: 'دوربین درب ورودی ضلع شمال شرقی ساختمان توسعه کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_35_AU_320039', asset: 'EP-OP-04-CAM-10', assetShort: 'EP-OP-04', rebuildable: 'AU-320039', description: 'دوربین KTK_5&6&7 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_36_AU_320040', asset: 'EP-OP-01-CAM-01', assetShort: 'EP-OP-01', rebuildable: 'AU-320040', description: 'راهرو ضلع شرقی اتاق فرمان 1 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_37_AU_320041', asset: 'EP-OP-01-CAM-02', assetShort: 'EP-OP-01', rebuildable: 'AU-320041', description: 'ضلع شرقی اتاق فرمان 1 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_38_AU_320042', asset: 'EP-OP-01-CAM-03', assetShort: 'EP-OP-01', rebuildable: 'AU-320042', description: 'دوربین درب ورودی سمت جنوب غربی ساختمان کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_39_AU_320043', asset: 'EP-OP-01-CAM-04', assetShort: 'EP-OP-01', rebuildable: 'AU-320043', description: 'دوربین بلوک 1&2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_40_AU_320044', asset: 'EP-OP-01-CAM-05', assetShort: 'EP-OP-01', rebuildable: 'AU-320044', description: 'دوربین ضلع شمال 5RP کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_41_AU_320045', asset: 'EP-OP-01-CAM-06', assetShort: 'EP-OP-01', rebuildable: 'AU-320045', description: 'دوربین ضلع شرق 5RP کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_42_AU_320046', asset: 'EP-OP-01-CAM-07', assetShort: 'EP-OP-01', rebuildable: 'AU-320046', description: 'اتاق پشت ویدئو وال کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_43_AU_320047', asset: 'EP-OP-01-CAM-08', assetShort: 'EP-OP-01', rebuildable: 'AU-320047', description: 'دوربین راهرو ضلع غربی اتاق فرمان 2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_44_AU_320048_1', asset: 'EP-OP-01-CAM-09', assetShort: 'EP-OP-01', rebuildable: 'AU-320048', description: '15کارگاه اکسیژن RPدوربین', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_45_AU_320048_2', asset: 'EP-OP-01-CAM-10', assetShort: 'EP-OP-01', rebuildable: 'AU-320048', description: 'دوربین ضلع غربی اتاق فرمان 2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_46_AU_320050', asset: 'EP-OP-01-CAM-11', assetShort: 'EP-OP-01', rebuildable: 'AU-320050', description: 'دوربین ضلع شرقی اتاق فرمان 2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_47_AU_320051', asset: 'EP-OP-01-CAM-12', assetShort: 'EP-OP-01', rebuildable: 'AU-320051', description: 'دوربین ضلع جنوب دماگ کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_48_AU_300052', asset: 'EP-OP-01-CAM-13', assetShort: 'EP-OP-01', rebuildable: 'AU-300052', description: 'دوربین درب ورودی سمت جنوب شرقی ساختمان کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_49_AU_300053', asset: 'EP-OP-01-CAM-14', assetShort: 'EP-OP-01', rebuildable: 'AU-300053', description: 'دوربین SEAHسامسونگ کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_50_AU_300054', asset: 'EP-OP-01-CAM-15', assetShort: 'EP-OP-01', rebuildable: 'AU-300054', description: 'دوربین3PKK کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_51_AU_300055', asset: 'EP-OP-01-CAM-16', assetShort: 'EP-OP-01', rebuildable: 'AU-300055', description: 'دوربین ضلع غرب بلوک 6 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_52_AU_300056', asset: 'EP-OP-01-CAM-17', assetShort: 'EP-OP-01', rebuildable: 'AU-300056', description: 'دوربین ضلع غرب بلوک 5 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_53_AU_300057', asset: 'EP-OP-01-CAM-18', assetShort: 'EP-OP-01', rebuildable: 'AU-300057', description: 'دوربین ضلع غرب بلوک 3 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_54_AU_300058', asset: 'EP-OP-01-CAM-19', assetShort: 'EP-OP-01', rebuildable: 'AU-300058', description: 'دوربین ضلع شرق بلوک 6 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_55_AU_300059', asset: 'EP-OP-01-CAM-20', assetShort: 'EP-OP-01', rebuildable: 'AU-300059', description: 'دوربین ضلع غرب بلوک 4 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_56_AU_300060', asset: 'EP-OP-01-CAM-21', assetShort: 'EP-OP-01', rebuildable: 'AU-300060', description: 'دوربین ضلع شمال دماگ کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_57_AU_300061', asset: 'EP-OP-01-CAM-22', assetShort: 'EP-OP-01', rebuildable: 'AU-300061', description: 'دوربین ضلع شرق بلوک 4 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
+  { id: 'ab_row_58_AU_300062', asset: 'EP-OP-01-CAM-23', assetShort: 'EP-OP-01', rebuildable: 'AU-300062', description: 'دوربین ضلع شرق بلوک 5 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری' },
 ];
 
 const BUILTIN_SUPER_ADMINS = [
@@ -255,7 +315,7 @@ async function ensureDatabaseReady(db: D1Database): Promise<void> {
         `CREATE TABLE IF NOT EXISTS system_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS org_structure (id TEXT PRIMARY KEY, version TEXT NOT NULL, supervisions_json TEXT NOT NULL, units_json TEXT NOT NULL, updated_at TEXT NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS admins (username TEXT PRIMARY KEY, full_name TEXT NOT NULL, password_hash TEXT NOT NULL, supervision TEXT NOT NULL, unit TEXT NOT NULL, is_super_admin INTEGER NOT NULL DEFAULT 0, permissions_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
-        `CREATE TABLE IF NOT EXISTS assets (id TEXT PRIMARY KEY, asset TEXT NOT NULL, rebuildable TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', supervision TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '', imported_from_excel INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+        `CREATE TABLE IF NOT EXISTS assets (id TEXT PRIMARY KEY, asset TEXT NOT NULL, asset_short TEXT NOT NULL DEFAULT '', rebuildable TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', supervision TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '', imported_from_excel INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS personnel_overrides (code TEXT PRIMARY KEY, action TEXT NOT NULL, name TEXT NOT NULL, national_id TEXT NOT NULL DEFAULT '', mobile TEXT NOT NULL DEFAULT '', management TEXT NOT NULL DEFAULT '', supervision TEXT NOT NULL DEFAULT '', service_unit TEXT NOT NULL DEFAULT '', job_title TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL)`,
         `CREATE TABLE IF NOT EXISTS graphs (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, jalali_date TEXT NOT NULL DEFAULT '', jalali_time TEXT NOT NULL DEFAULT '', jalali_full TEXT NOT NULL DEFAULT '', operator_json TEXT NOT NULL, asett TEXT NOT NULL DEFAULT '', rebuildable TEXT NOT NULL DEFAULT 'نامشخص', report_notes TEXT NOT NULL DEFAULT '', activity_type TEXT NOT NULL DEFAULT '', activities_json TEXT NOT NULL DEFAULT '[]', conditional_fields_json TEXT NOT NULL DEFAULT '{}', colleagues_json TEXT NOT NULL DEFAULT '[]', location_json TEXT NOT NULL DEFAULT '{}', duration_hours INTEGER NOT NULL DEFAULT 0, duration_minutes INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, duration_total_seconds INTEGER NOT NULL DEFAULT 0, duration_formatted TEXT NOT NULL DEFAULT '', duration_digital TEXT NOT NULL DEFAULT '', duration_method TEXT NOT NULL DEFAULT 'دستی', sync_status TEXT NOT NULL DEFAULT 'synced', synced_at TEXT, photo_count INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
         `CREATE INDEX IF NOT EXISTS idx_graphs_timestamp ON graphs(timestamp DESC)`,
@@ -263,6 +323,17 @@ async function ensureDatabaseReady(db: D1Database): Promise<void> {
         `CREATE INDEX IF NOT EXISTS idx_graph_photos_graph_id ON graph_photos(graph_id, sort_order)`,
       ];
       await db.batch(ddl.map((q) => db.prepare(q)));
+
+      // مهاجرت خودکار ستون asset_short برای دیتابیس‌های قبلی
+      try {
+        const tableInfo = await db.prepare(`PRAGMA table_info(assets)`).all<{ name: string }>();
+        const hasAssetShort = (tableInfo.results || []).some((c) => String(c.name) === 'asset_short');
+        if (!hasAssetShort) {
+          await db.prepare(`ALTER TABLE assets ADD COLUMN asset_short TEXT NOT NULL DEFAULT ''`).run();
+        }
+      } catch (migErr) {
+        console.warn('asset_short column migration note:', migErr);
+      }
 
       const now = new Date().toISOString();
 
@@ -317,11 +388,12 @@ async function ensureDatabaseReady(db: D1Database): Promise<void> {
           const stmts = DEFAULT_ASSETS.map((item) =>
             db
               .prepare(
-                `INSERT OR IGNORE INTO assets (id, asset, rebuildable, description, supervision, unit, imported_from_excel, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+                `INSERT OR IGNORE INTO assets (id, asset, asset_short, rebuildable, description, supervision, unit, imported_from_excel, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
               )
               .bind(
                 item.id,
                 item.asset,
+                item.assetShort || '',
                 item.rebuildable,
                 item.description,
                 item.supervision,
@@ -333,6 +405,71 @@ async function ensureDatabaseReady(db: D1Database): Promise<void> {
           await db.batch(stmts);
         }
         await db.prepare(`INSERT OR IGNORE INTO system_config (key, value) VALUES ('assets_seeded', '1')`).run();
+      }
+
+      // 5. Seed / Upgrade ab.xlsx Asset Catalog (one-time migration)
+      const abSeededRow = await db.prepare(`SELECT value FROM system_config WHERE key = 'assets_ab_seeded_v1'`).first<{ value: string }>();
+      if (!abSeededRow) {
+        const existingAssetsRes = await db
+          .prepare(`SELECT id, asset, asset_short, rebuildable, description FROM assets`)
+          .all<{ id: string; asset: string; asset_short: string; rebuildable: string; description: string }>();
+        const existingAssets = existingAssetsRes.results || [];
+        const normTxt = (v: unknown) => String(v || '').trim().toLowerCase();
+        const abStmts: D1PreparedStatement[] = [];
+        const baseTs = Date.parse('2026-10-01T00:00:00.000Z');
+
+        AB_EXCEL_ASSETS.forEach((item, idx) => {
+          const targetAssetNorm = normTxt(item.asset);
+          const targetShortNorm = normTxt(item.assetShort);
+          const targetRebNorm = normTxt(item.rebuildable);
+
+          const fullMatch = existingAssets.find(
+            (e) => normTxt(e.asset) === targetAssetNorm && normTxt(e.rebuildable) === targetRebNorm
+          );
+          if (fullMatch) {
+            if (!String(fullMatch.asset_short || '').trim()) {
+              abStmts.push(
+                db.prepare(`UPDATE assets SET asset_short = ? WHERE id = ?`).bind(item.assetShort, fullMatch.id)
+              );
+            }
+            return;
+          }
+
+          const shortMatch = existingAssets.find(
+            (e) => normTxt(e.asset) === targetShortNorm && normTxt(e.rebuildable) === targetRebNorm
+          );
+          if (shortMatch) {
+            abStmts.push(
+              db
+                .prepare(`UPDATE assets SET asset = ?, asset_short = ?, description = COALESCE(NULLIF(?, ''), description) WHERE id = ?`)
+                .bind(item.asset, item.assetShort, item.description, shortMatch.id)
+            );
+            return;
+          }
+
+          const createdIso = new Date(baseTs + idx * 1000).toISOString();
+          abStmts.push(
+            db
+              .prepare(
+                `INSERT OR IGNORE INTO assets (id, asset, asset_short, rebuildable, description, supervision, unit, imported_from_excel, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`
+              )
+              .bind(
+                item.id,
+                item.asset,
+                item.assetShort,
+                item.rebuildable,
+                item.description,
+                item.supervision,
+                item.unit,
+                createdIso
+              )
+          );
+        });
+
+        for (let i = 0; i < abStmts.length; i += 40) {
+          await db.batch(abStmts.slice(i, i + 40));
+        }
+        await db.prepare(`INSERT OR IGNORE INTO system_config (key, value) VALUES ('assets_ab_seeded_v1', '1')`).run();
       }
     })().catch((err) => {
       schemaPromise = null;
@@ -516,6 +653,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       assets: assetRows.results.map((r) => ({
         id: String(r.id),
         asset: String(r.asset || ''),
+        assetShort: String(r.asset_short || ''),
         rebuildable: String(r.rebuildable || ''),
         description: String(r.description || ''),
         supervision: String(r.supervision || ''),
@@ -795,9 +933,9 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       if (targetRows.length === 0 && rep.asset && rep.oldRebuildable) {
         const byAssetAndOld = await db
           .prepare(
-            'SELECT id, asset, rebuildable, description FROM assets WHERE TRIM(LOWER(asset)) = TRIM(LOWER(?)) AND TRIM(LOWER(rebuildable)) = TRIM(LOWER(?))'
+            'SELECT id, asset, rebuildable, description FROM assets WHERE (TRIM(LOWER(asset)) = TRIM(LOWER(?)) OR TRIM(LOWER(asset_short)) = TRIM(LOWER(?))) AND TRIM(LOWER(rebuildable)) = TRIM(LOWER(?))'
           )
-          .bind(rep.asset, rep.oldRebuildable)
+          .bind(rep.asset, rep.asset, rep.oldRebuildable)
           .all<{ id: string; asset: string; rebuildable: string; description: string }>();
         targetRows = byAssetAndOld.results || [];
       }
@@ -925,6 +1063,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       items: res.results.map((r) => ({
         id: String(r.id),
         asset: String(r.asset || ''),
+        assetShort: String(r.asset_short || ''),
         rebuildable: String(r.rebuildable || ''),
         description: String(r.description || ''),
         supervision: String(r.supervision || ''),
@@ -954,10 +1093,11 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       savedIds.push(id);
       return db
         .prepare(
-          `INSERT INTO assets (id, asset, rebuildable, description, supervision, unit, imported_from_excel, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO assets (id, asset, asset_short, rebuildable, description, supervision, unit, imported_from_excel, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              asset = excluded.asset,
+             asset_short = excluded.asset_short,
              rebuildable = excluded.rebuildable,
              description = excluded.description,
              supervision = excluded.supervision,
@@ -967,6 +1107,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
         .bind(
           id,
           sStr(r.asset || 'تجهیز نامشخص', 200),
+          sStr(r.assetShort, 200),
           sStr(r.rebuildable || 'قطعه نامشخص', 200),
           sStr(r.description, 500),
           sStr(r.supervision, 150),
@@ -1178,6 +1319,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
         assetRebuildables: assetRes.results.map((r) => ({
           id: String(r.id),
           asset: String(r.asset || ''),
+          assetShort: String(r.asset_short || ''),
           rebuildable: String(r.rebuildable || ''),
           description: String(r.description || ''),
           supervision: String(r.supervision || ''),

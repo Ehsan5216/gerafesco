@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.8';
+var APP_VERSION = '3.3.9';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -1153,7 +1153,8 @@ function applyLocalAssetReplacements(replacements) {
 
       window.AppState.assetRecords.forEach((item) => {
         const byId = recId && String(item.id) === recId;
-        const byAssetAndOld = assetNorm && oldNorm && norm(item.asset) === assetNorm && norm(item.rebuildable) === oldNorm;
+        const itemAssetMatches = assetNorm && (norm(item.asset) === assetNorm || (item.assetShort && norm(item.assetShort) === assetNorm));
+        const byAssetAndOld = Boolean(itemAssetMatches && oldNorm && norm(item.rebuildable) === oldNorm);
         if (byId || (!recId && byAssetAndOld) || (recId && !matched && byAssetAndOld)) {
           item.rebuildable = newReb;
           if (rep.transferredToWarehouse && rep.newDescription) {
@@ -1313,12 +1314,16 @@ function addSelectedActivity() {
     return;
   }
 
-  // استخراج توضیحات قطعه از ویژگی‌های گزینه انتخابی پیش از ساخت فیلدهای شرطی
+  // استخراج توضیحات قطعه و ASETT کامل از ویژگی‌های گزینه انتخابی پیش از ساخت فیلدهای شرطی
   let rebuildableDesc = '';
+  let selectedFullAsset = '';
   const selEl = document.getElementById('rebuildableSelect');
   if (selEl && selEl.selectedIndex >= 0) {
-    rebuildableDesc = (selEl.options[selEl.selectedIndex]?.getAttribute('data-desc') || '').trim();
+    const selOpt = selEl.options[selEl.selectedIndex];
+    rebuildableDesc = (selOpt?.getAttribute('data-desc') || '').trim();
+    selectedFullAsset = (selOpt?.getAttribute('data-asset') || '').trim();
   }
+  const resolvedActivityAsett = selectedFullAsset || (document.getElementById('asettInput')?.value.trim() || '');
 
   const conditionalFields = {};
 
@@ -1462,7 +1467,7 @@ function addSelectedActivity() {
     type: val,
     rebuildable: rebuildableVal,
     rebuildableDesc: rebuildableDesc,
-    asett: document.getElementById('asettInput')?.value.trim() || '',
+    asett: resolvedActivityAsett,
     conditionalFields,
     durationHours: actHours,
     durationMinutes: actMinutes,
@@ -3264,7 +3269,9 @@ function handleAsettInput(inputEl) {
 // ==========================================
 var DEFAULT_ASSET_REBUILDABLES = [
   {
+    id: 'def_41030DEMO_SD14',
     asset: '41030DEMO',
+    assetShort: '',
     rebuildable: 'SD#14',
     description: 'دتکتور دوداتاق برق  سرپرستی مخابرات   واحد:واحد اعلام حریق',
     supervision: 'سرپرستی مخابرات',
@@ -3272,24 +3279,220 @@ var DEFAULT_ASSET_REBUILDABLES = [
     createdAt: '2026-09-30T00:00:00.000Z'
   },
   {
+    id: 'def_14031DEM0_HD15',
     asset: '14031DEM0',
+    assetShort: '',
     rebuildable: 'HD#15',
     description: 'دتکتور حرارت اتاق برق  سرپریتی مخابرات   واحد اعلام حریق',
     supervision: 'سرپرستی مخابرات',
     unit: 'واحد اعلام حریق',
     createdAt: '2026-09-30T00:00:00.000Z'
-  }
+  },
+  { id: 'ab_row_04_AU_320001', asset: 'EP-OP-02-CAM-01', assetShort: 'EP-OP-02', rebuildable: 'AU-320001', description: 'دوربین سالن تعمیر گاه مکانیک کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_05_AU_320002', asset: 'EP-OP-02-CAM-02', assetShort: 'EP-OP-02', rebuildable: 'AU-320002', description: 'دوربین ضلع شمال غربی ساختمان تعمیر گاه مکانیک کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_06_AU_320003', asset: 'EP-OP-02-CAM-03', assetShort: 'EP-OP-02', rebuildable: 'AU-320003', description: 'دوربین سمت شمال شرقی ساختمان تعمیر گاه مکانیک کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_07_AU_320004', asset: 'EP-OP-05-CAM-01', assetShort: 'EP-OP-05', rebuildable: 'AU-320004', description: 'دوربین پمپ های هیدروژن پلنت کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_08_AU_320005', asset: 'EP-OP-05-CAM-02', assetShort: 'EP-OP-05', rebuildable: 'AU-320005', description: 'دوربین ضلع شمال غربی ساختمان هیدروژن پلنت کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_09_AU_320006', asset: 'EP-OP-05-CAM-03', assetShort: 'EP-OP-05', rebuildable: 'AU-320006', description: 'دوربین سالن الکترو لیزر کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_10_AU_320007', asset: 'EP-OP-05-CAM-04', assetShort: 'EP-OP-05', rebuildable: 'AU-320007', description: 'دوربین درب ورودی ضلع شمال شرقی ساختمان هیدروژن پلنت  کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_11_AU_320008', asset: 'EP-OP-05-CAM-05', assetShort: 'EP-OP-05', rebuildable: 'AU-320008', description: 'دوربین ضلع جنوب شرقی ساختمان هیدروژن پلنت تانک H2-N2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_12_AU_320016', asset: 'EP-OP-20-CAM-01', assetShort: 'EP-OP-20', rebuildable: 'AU-320016', description: 'دوربین کنار جاده سمت سرباره کنورتور کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_13_AU_320017', asset: 'EP-OP-09-CAM-01', assetShort: 'EP-OP-09', rebuildable: 'AU-320017', description: 'دوربین پایپ رک شمال محوطه اکومولاتور کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_14_AU_320018', asset: 'EP-OP-09-CAM-02', assetShort: 'EP-OP-09', rebuildable: 'AU-320018', description: 'دوربین پایپ رک جنوب شرقی محوطه اکومولاتور کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_15_AU_320019', asset: 'EP-OP-09-CAM-03', assetShort: 'EP-OP-09', rebuildable: 'AU-320019', description: 'دوربین پایپ رک شمال محوطه اکومولاتور برج خنک کننده کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_16_AU_320020', asset: 'EP-OP-09-CAM-04', assetShort: 'EP-OP-09', rebuildable: 'AU-320020', description: 'دوربین اسکروبر1-2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_17_AU_320021', asset: 'EP-OP-09-CAM-05', assetShort: 'EP-OP-09', rebuildable: 'AU-320021', description: 'دوربین طرح نسیم کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_18_AU_320022', asset: 'EP-OP-09-CAM-06', assetShort: 'EP-OP-09', rebuildable: 'AU-320022', description: 'دوربین اطفاء حریق کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_19_AU_320023', asset: 'EP-OP-09-CAM-07', assetShort: 'EP-OP-09', rebuildable: 'AU-320023', description: 'دوربین اسکروبر3-6 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_20_AU_320024', asset: 'EP-OP-28-CAM-01', assetShort: 'EP-OP-28', rebuildable: 'AU-320024', description: 'دوربین SEAH8 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_21_AU_320025', asset: 'EP-OP-28-CAM-02', assetShort: 'EP-OP-28', rebuildable: 'AU-320025', description: 'دوربینSEAH7 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_22_AU_320026', asset: 'EP-OP-28-CAM-03', assetShort: 'EP-OP-28', rebuildable: 'AU-320026', description: 'دوربین 9RP همکف ورودی   K250  کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_23_AU_320027', asset: 'EP-OP-28-CAM-04', assetShort: 'EP-OP-28', rebuildable: 'AU-320027', description: 'دوربین طبقه اول  سالن کمپرسور خانه  K250-6 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_24_AU_320028', asset: 'EP-OP-28-CAM-05', assetShort: 'EP-OP-28', rebuildable: 'AU-320028', description: 'دوربین طبقه اول  سالن کمپرسور خانه  K250-1  کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_25_AU_320029', asset: 'EP-OP-28-CAM-06', assetShort: 'EP-OP-28', rebuildable: 'AU-320029', description: 'دوربین اتاق فرمان  کمپرسور خانه کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_26_AU_320030', asset: 'EP-OP-04-CAM-01', assetShort: 'EP-OP-04', rebuildable: 'AU-320030', description: 'دوربین اتاق فرمان توسعه کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_27_AU_320031', asset: 'EP-OP-04-CAM-02', assetShort: 'EP-OP-04', rebuildable: 'AU-320031', description: 'دوربین KTK7 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_28_AU_320032', asset: 'EP-OP-04-CAM-03', assetShort: 'EP-OP-04', rebuildable: 'AU-320032', description: 'دوربین سالن پاور سنتر کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_29_AU_320033', asset: 'EP-OP-04-CAM-04', assetShort: 'EP-OP-04', rebuildable: 'AU-320033', description: 'دوربین اتاق  PLC توسعه کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_30_AU_320034', asset: 'EP-OP-04-CAM-05', assetShort: 'EP-OP-04', rebuildable: 'AU-320034', description: 'دوربین اتاق والو B1 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_31_AU_320035', asset: 'EP-OP-04-CAM-06', assetShort: 'EP-OP-04', rebuildable: 'AU-320035', description: 'دوربین پمپ های H3-H4 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_32_AU_320036', asset: 'EP-OP-04-CAM-07', assetShort: 'EP-OP-04', rebuildable: 'AU-320036', description: 'دوربین k1700_1&2&3&4 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_33_AU_320037', asset: 'EP-OP-04-CAM-08', assetShort: 'EP-OP-04', rebuildable: 'AU-320037', description: 'دوربین TD1&2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_34_AU_320038', asset: 'EP-OP-04-CAM-09', assetShort: 'EP-OP-04', rebuildable: 'AU-320038', description: 'دوربین درب ورودی ضلع شمال شرقی ساختمان توسعه کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_35_AU_320039', asset: 'EP-OP-04-CAM-10', assetShort: 'EP-OP-04', rebuildable: 'AU-320039', description: 'دوربین KTK_5&6&7 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_36_AU_320040', asset: 'EP-OP-01-CAM-01', assetShort: 'EP-OP-01', rebuildable: 'AU-320040', description: 'راهرو ضلع شرقی اتاق فرمان 1 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_37_AU_320041', asset: 'EP-OP-01-CAM-02', assetShort: 'EP-OP-01', rebuildable: 'AU-320041', description: 'ضلع شرقی اتاق فرمان 1 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_38_AU_320042', asset: 'EP-OP-01-CAM-03', assetShort: 'EP-OP-01', rebuildable: 'AU-320042', description: 'دوربین درب ورودی سمت جنوب غربی ساختمان کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_39_AU_320043', asset: 'EP-OP-01-CAM-04', assetShort: 'EP-OP-01', rebuildable: 'AU-320043', description: 'دوربین بلوک 1&2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_40_AU_320044', asset: 'EP-OP-01-CAM-05', assetShort: 'EP-OP-01', rebuildable: 'AU-320044', description: 'دوربین ضلع شمال 5RP کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_41_AU_320045', asset: 'EP-OP-01-CAM-06', assetShort: 'EP-OP-01', rebuildable: 'AU-320045', description: 'دوربین ضلع شرق 5RP کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_42_AU_320046', asset: 'EP-OP-01-CAM-07', assetShort: 'EP-OP-01', rebuildable: 'AU-320046', description: 'اتاق پشت ویدئو وال کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_43_AU_320047', asset: 'EP-OP-01-CAM-08', assetShort: 'EP-OP-01', rebuildable: 'AU-320047', description: 'دوربین راهرو ضلع غربی اتاق فرمان 2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_44_AU_320048_1', asset: 'EP-OP-01-CAM-09', assetShort: 'EP-OP-01', rebuildable: 'AU-320048', description: '15کارگاه اکسیژن RPدوربین', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_45_AU_320048_2', asset: 'EP-OP-01-CAM-10', assetShort: 'EP-OP-01', rebuildable: 'AU-320048', description: 'دوربین ضلع غربی اتاق فرمان 2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_46_AU_320050', asset: 'EP-OP-01-CAM-11', assetShort: 'EP-OP-01', rebuildable: 'AU-320050', description: 'دوربین ضلع شرقی اتاق فرمان 2 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_47_AU_320051', asset: 'EP-OP-01-CAM-12', assetShort: 'EP-OP-01', rebuildable: 'AU-320051', description: 'دوربین ضلع جنوب دماگ کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_48_AU_300052', asset: 'EP-OP-01-CAM-13', assetShort: 'EP-OP-01', rebuildable: 'AU-300052', description: 'دوربین درب ورودی سمت جنوب شرقی ساختمان کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_49_AU_300053', asset: 'EP-OP-01-CAM-14', assetShort: 'EP-OP-01', rebuildable: 'AU-300053', description: 'دوربین SEAHسامسونگ کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_50_AU_300054', asset: 'EP-OP-01-CAM-15', assetShort: 'EP-OP-01', rebuildable: 'AU-300054', description: 'دوربین3PKK کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_51_AU_300055', asset: 'EP-OP-01-CAM-16', assetShort: 'EP-OP-01', rebuildable: 'AU-300055', description: 'دوربین ضلع غرب بلوک 6 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_52_AU_300056', asset: 'EP-OP-01-CAM-17', assetShort: 'EP-OP-01', rebuildable: 'AU-300056', description: 'دوربین ضلع غرب بلوک 5 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_53_AU_300057', asset: 'EP-OP-01-CAM-18', assetShort: 'EP-OP-01', rebuildable: 'AU-300057', description: 'دوربین ضلع غرب بلوک 3 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_54_AU_300058', asset: 'EP-OP-01-CAM-19', assetShort: 'EP-OP-01', rebuildable: 'AU-300058', description: 'دوربین ضلع شرق بلوک 6 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_55_AU_300059', asset: 'EP-OP-01-CAM-20', assetShort: 'EP-OP-01', rebuildable: 'AU-300059', description: 'دوربین ضلع غرب بلوک 4 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_56_AU_300060', asset: 'EP-OP-01-CAM-21', assetShort: 'EP-OP-01', rebuildable: 'AU-300060', description: 'دوربین ضلع شمال دماگ کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_57_AU_300061', asset: 'EP-OP-01-CAM-22', assetShort: 'EP-OP-01', rebuildable: 'AU-300061', description: 'دوربین ضلع شرق بلوک 4 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true },
+  { id: 'ab_row_58_AU_300062', asset: 'EP-OP-01-CAM-23', assetShort: 'EP-OP-01', rebuildable: 'AU-300062', description: 'دوربین ضلع شرق بلوک 5 کارگاه اکسیژن', supervision: 'سرپرستی مخابرات', unit: 'واحد صوتی و تصویری', importedFromExcel: true }
 ];
 
+// نمایش بخش مشکی‌رنگ ASETT در صفحه اصلی (در صورت نبود assetShort همان asset کامل برمی‌گردد)
+function getAssetDisplayShort(record) {
+  if (!record || typeof record !== 'object') return '';
+  const s = String(record.assetShort || '').trim();
+  if (s) return s;
+  return String(record.asset || '').trim();
+}
+
+function isExcelRedColorElement(colorEl) {
+  if (!colorEl) return false;
+  const rgb = String(colorEl.getAttribute('rgb') || '').trim();
+  if (rgb && rgb.length >= 6) {
+    const hex = rgb.slice(-6);
+    const rv = parseInt(hex.slice(0, 2), 16);
+    const gv = parseInt(hex.slice(2, 4), 16);
+    const bv = parseInt(hex.slice(4, 6), 16);
+    if (!Number.isNaN(rv) && !Number.isNaN(gv) && !Number.isNaN(bv)) {
+      if (rv >= 140 && gv <= 95 && bv <= 95 && (rv - Math.max(gv, bv)) >= 60) {
+        return true;
+      }
+    }
+  }
+  const indexed = String(colorEl.getAttribute('indexed') || '').trim();
+  if (indexed === '2' || indexed === '10' || indexed === '29' || indexed === '53') {
+    return true;
+  }
+  const theme = String(colorEl.getAttribute('theme') || '').trim();
+  if (theme === '5') {
+    return true;
+  }
+  return false;
+}
+
+// استخراج هم‌زمان عبارت کامل ASETT و بخش مشکی‌رنگ آن از سلول اکسل (پشتیبانی از Rich Text در فایل‌های xlsx)
+function extractAssetFullAndBlackText(cell, fallbackVal) {
+  const fullText = String((cell && (cell.w !== undefined ? cell.w : cell.v)) ?? fallbackVal ?? '').trim();
+  if (!cell || !fullText) {
+    return { fullText, blackText: fullText, assetShort: '' };
+  }
+
+  let blackText = '';
+  const richXml = typeof cell.r === 'string' ? cell.r.trim() : '';
+  if (richXml && typeof DOMParser !== 'undefined') {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(`<si>${richXml}</si>`, 'text/xml');
+      const runs = doc.getElementsByTagName('r');
+      if (runs && runs.length > 0) {
+        let extractedBlack = '';
+        for (let i = 0; i < runs.length; i++) {
+          const runEl = runs[i];
+          const tNodes = runEl.getElementsByTagName('t');
+          let runText = '';
+          for (let j = 0; j < tNodes.length; j++) {
+            runText += tNodes[j].textContent || '';
+          }
+          let isRed = false;
+          const rPrNodes = runEl.getElementsByTagName('rPr');
+          if (rPrNodes && rPrNodes.length > 0) {
+            const colorNodes = rPrNodes[0].getElementsByTagName('color');
+            if (colorNodes && colorNodes.length > 0) {
+              isRed = isExcelRedColorElement(colorNodes[0]);
+            }
+          }
+          if (!isRed) {
+            extractedBlack += runText;
+          }
+        }
+        blackText = extractedBlack.trim();
+      }
+    } catch (e) {
+      console.warn('extractAssetFullAndBlackText XML parse note:', e);
+    }
+  }
+
+  // پشتیبانی پشتیبان در صورت نبود XML و وجود HTML رنگ‌بندی‌شده از SheetJS
+  if (!blackText && typeof cell.h === 'string' && cell.h.includes('<') && typeof DOMParser !== 'undefined') {
+    try {
+      const doc = new DOMParser().parseFromString(`<div>${cell.h}</div>`, 'text/html');
+      const walk = (node) => {
+        if (!node) return '';
+        if (node.nodeType === 3) return node.textContent || '';
+        if (node.nodeType === 1) {
+          const styleAttr = String(node.getAttribute('style') || '').toLowerCase();
+          const colorAttr = String(node.getAttribute('color') || '').toLowerCase();
+          const isRedStyle =
+            /color\s*:\s*(red|#[cf]0?000|#ff0000|rgb\(\s*2\d{2}\s*,\s*\d{1,2}\s*,\s*\d{1,2}\s*\))/i.test(styleAttr) ||
+            colorAttr === 'red' ||
+            colorAttr === '#ff0000' ||
+            colorAttr === 'ff0000';
+          if (isRedStyle) return '';
+          let out = '';
+          for (let i = 0; i < node.childNodes.length; i++) {
+            out += walk(node.childNodes[i]);
+          }
+          return out;
+        }
+        return '';
+      };
+      blackText = walk(doc.body.firstChild).trim();
+    } catch {}
+  }
+
+  if (!blackText) {
+    blackText = fullText;
+  }
+
+  const assetShort = (blackText && blackText !== fullText) ? blackText : '';
+  return { fullText, blackText, assetShort };
+}
+
+function renderFullAssetWithSuffixHtml(fullAsset, shortAsset, baseColorClass = 'text-slate-100') {
+  const fullStr = String(fullAsset || '').trim();
+  if (!fullStr) return `<span class="${baseColorClass}">---</span>`;
+  const shortStr = String(shortAsset || '').trim();
+  if (shortStr && fullStr.length > shortStr.length && fullStr.toLowerCase().startsWith(shortStr.toLowerCase())) {
+    const prefixPart = fullStr.slice(0, shortStr.length);
+    const suffixPart = fullStr.slice(shortStr.length);
+    return `<span class="${baseColorClass}">${escapeHtml(prefixPart)}</span><span class="text-rose-400 font-extrabold">${escapeHtml(suffixPart)}</span>`;
+  }
+  return `<span class="${baseColorClass}">${escapeHtml(fullStr)}</span>`;
+}
+
 async function ensureDefaultAssetRebuildables(existingRecords) {
-  let records = Array.isArray(existingRecords) ? [...existingRecords] : [];
+  let records = Array.isArray(existingRecords) ? existingRecords.map(r => ({ ...r })) : [];
   if (records.length === 0) {
     records = DEFAULT_ASSET_REBUILDABLES.map((def, idx) => ({
-      id: `def_${idx}_${Date.now()}`,
+      id: def.id || `def_${idx}_${Date.now()}`,
       ...def,
       createdAt: def.createdAt || new Date().toISOString()
     }));
+    return records;
   }
+
+  // تکمیل خودکار assetShort برای رکوردهای کش‌شده قبلی در صورت تطبیق با جدول پیش‌فرض ab
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  records.forEach((rec) => {
+    if (!rec.assetShort) {
+      const defMatch = DEFAULT_ASSET_REBUILDABLES.find((d) =>
+        d.assetShort &&
+        norm(d.asset) === norm(rec.asset) &&
+        norm(d.rebuildable) === norm(rec.rebuildable)
+      );
+      if (defMatch) {
+        rec.assetShort = defMatch.assetShort;
+      }
+    }
+  });
   return records;
 }
 
@@ -3337,9 +3540,9 @@ async function populateAsettDatalist() {
         }
         return match;
       });
-      prioritizedAssets = Array.from(new Set(unitScoped.map(r => (r.asset || '').trim()).filter(Boolean)));
+      prioritizedAssets = Array.from(new Set(unitScoped.map(r => getAssetDisplayShort(r)).filter(Boolean)));
     }
-    const allAssets = Array.from(new Set(records.map(r => (r.asset || '').trim()).filter(Boolean)));
+    const allAssets = Array.from(new Set(records.map(r => getAssetDisplayShort(r)).filter(Boolean)));
     const uniqueAssets = Array.from(new Set([...prioritizedAssets, ...allAssets]));
     datalist.innerHTML = uniqueAssets.map(a => `<option value="${escapeHtml(a)}"></option>`).join('');
   } catch (err) {
@@ -3383,22 +3586,39 @@ async function syncRebuildablesForAsett(asettVal) {
     // خواندن رکوردهای معتبر از دیتابیس ابری همگام‌شده
     const records = await getOrFetchAllAssetRebuildables(false);
     const cleanQuery = normalizeSearchText(asett);
+    const matchesSameAssetGroup = (rec, refRec) => {
+      if (!rec || !refRec) return false;
+      const refShort = String(refRec.assetShort || '').trim();
+      if (refShort) {
+        return normalizeSearchText(getAssetDisplayShort(rec)) === normalizeSearchText(refShort);
+      }
+      return normalizeSearchText(rec.asset) === normalizeSearchText(refRec.asset);
+    };
 
-    // ۱. تطبیق دقیق عنوان یا کد تجهیز با دیتابیس
-    let matchedRecords = records.filter(r => r.asset && normalizeSearchText(r.asset) === cleanQuery);
+    // ۱. تطبیق دقیق عنوان مشکی (assetShort) یا کد کامل تجهیز با دیتابیس
+    let matchedRecords = records.filter(r =>
+      r.asset && (
+        normalizeSearchText(getAssetDisplayShort(r)) === cleanQuery ||
+        normalizeSearchText(r.asset) === cleanQuery
+      )
+    );
 
     // ۲. در صورت عدم تطبیق دقیق (مانند اسکن بارکد با پیشوند/پسوند یا بخشی از نام تجهیز)، یافتن نزدیک‌ترین تجهیز منطبق
     if (matchedRecords.length === 0) {
       const candidates = records.filter(r => {
         if (!r.asset) return false;
-        const norm = normalizeSearchText(r.asset);
-        return norm.includes(cleanQuery) || cleanQuery.includes(norm);
+        const normFull = normalizeSearchText(r.asset);
+        const normShort = normalizeSearchText(getAssetDisplayShort(r));
+        return normShort.includes(cleanQuery) || cleanQuery.includes(normShort) || normFull.includes(cleanQuery) || cleanQuery.includes(normFull);
       });
       if (candidates.length > 0) {
-        candidates.sort((a, b) => Math.abs(normalizeSearchText(a.asset).length - cleanQuery.length) - Math.abs(normalizeSearchText(b.asset).length - cleanQuery.length));
-        const bestAssetNorm = normalizeSearchText(candidates[0].asset);
-        // منحصراً رکوردهای همان تجهیز انتخاب می‌شوند
-        matchedRecords = records.filter(r => r.asset && normalizeSearchText(r.asset) === bestAssetNorm);
+        candidates.sort((a, b) => {
+          const da = Math.abs(normalizeSearchText(getAssetDisplayShort(a)).length - cleanQuery.length);
+          const db = Math.abs(normalizeSearchText(getAssetDisplayShort(b)).length - cleanQuery.length);
+          return da - db;
+        });
+        const bestCand = candidates[0];
+        matchedRecords = records.filter(r => matchesSameAssetGroup(r, bestCand));
       }
     }
 
@@ -3408,12 +3628,12 @@ async function syncRebuildablesForAsett(asettVal) {
       if (queryTokens.length > 0) {
         const tokenCandidates = records.filter(r => {
           if (!r.asset) return false;
-          const norm = normalizeSearchText(r.asset);
-          return queryTokens.every(tok => norm.includes(tok));
+          const normCombined = `${normalizeSearchText(getAssetDisplayShort(r))} ${normalizeSearchText(r.asset)}`;
+          return queryTokens.every(tok => normCombined.includes(tok));
         });
         if (tokenCandidates.length > 0) {
-          const bestAssetNorm = normalizeSearchText(tokenCandidates[0].asset);
-          matchedRecords = records.filter(r => r.asset && normalizeSearchText(r.asset) === bestAssetNorm);
+          const bestCand = tokenCandidates[0];
+          matchedRecords = records.filter(r => matchesSameAssetGroup(r, bestCand));
         }
       }
     }
@@ -3422,21 +3642,22 @@ async function syncRebuildablesForAsett(asettVal) {
     if (matchedRecords.length === 0) {
       const idMatch = records.filter(r => String(r.id) === asett);
       if (idMatch.length > 0) {
-        const bestAssetNorm = normalizeSearchText(idMatch[0].asset);
-        matchedRecords = records.filter(r => r.asset && normalizeSearchText(r.asset) === bestAssetNorm);
+        matchedRecords = records.filter(r => matchesSameAssetGroup(r, idMatch[0]));
       }
     }
 
     select.disabled = false;
 
-    // فقط قطعات منحصربه‌فرد متعلق به همین ASETT از دیتابیس خوانده و نمایش داده می‌شوند (حالت دستی طبق درخواست حذف گردید)
+    // فقط قطعات منحصربه‌فرد متعلق به همین ASETT از دیتابیس خوانده و نمایش داده می‌شوند
     if (matchedRecords.length > 0) {
       const uniqueRebuildables = [];
-      const seenNames = new Set();
+      const seenKeys = new Set();
       matchedRecords.forEach(m => {
         const name = (m.rebuildable || '').trim();
-        if (name && !seenNames.has(name)) {
-          seenNames.add(name);
+        const fullA = (m.asset || '').trim();
+        const dedupKey = `${fullA.toLowerCase()}||${name.toLowerCase()}`;
+        if (name && !seenKeys.has(dedupKey)) {
+          seenKeys.add(dedupKey);
           uniqueRebuildables.push(m);
         }
       });
@@ -3448,8 +3669,9 @@ async function syncRebuildablesForAsett(asettVal) {
         const idVal = (m.rebuildable || '').trim();
         const recId = String(m.id || '').trim();
         const assetVal = String(m.asset || matchedRecords[0]?.asset || asett).trim();
+        const assetShortVal = getAssetDisplayShort(m) || assetVal;
         const label = desc ? `${idVal} - ${desc}` : idVal;
-        optionsHtml += `<option value="${escapeHtml(idVal)}" data-id="${escapeHtml(recId)}" data-asset="${escapeHtml(assetVal)}" data-desc="${escapeHtml(desc)}" data-unit="${escapeHtml(unitLabel)}" data-idx="${idx}">${escapeHtml(label)}</option>`;
+        optionsHtml += `<option value="${escapeHtml(idVal)}" data-id="${escapeHtml(recId)}" data-asset="${escapeHtml(assetVal)}" data-asset-short="${escapeHtml(assetShortVal)}" data-desc="${escapeHtml(desc)}" data-unit="${escapeHtml(unitLabel)}" data-idx="${idx}">${escapeHtml(label)}</option>`;
       });
       select.innerHTML = optionsHtml;
 
@@ -3458,17 +3680,18 @@ async function syncRebuildablesForAsett(asettVal) {
       closeRebuildableDropdown();
       handleRebuildableSelectChange(select);
 
-      const matchedAssetName = matchedRecords[0].asset || asett;
+      // در صفحه اصلی فقط بخش مشکی‌رنگ ASETT نمایش داده می‌شود
+      const matchedShortNames = Array.from(new Set(matchedRecords.map(m => getAssetDisplayShort(m)).filter(Boolean)));
+      const matchedAssetDisplay = matchedShortNames.join(' / ') || asett;
       if (badge) {
         badge.className = 'text-[10px] text-emerald-300 font-bold bg-emerald-500/15 px-2.5 py-1 rounded-lg border border-emerald-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
-        badge.textContent = `✓ ${uniqueRebuildables.length} قطعه اختصاصی (${matchedAssetName})`;
+        badge.textContent = `✓ ${uniqueRebuildables.length} قطعه اختصاصی (${matchedAssetDisplay})`;
       }
       if (feedback) {
         feedback.innerHTML = '';
         feedback.classList.add('hidden');
       }
     } else {
-      // در صورتی که برای این ASETT قطعه‌ای در دیتابیس ثبت نشده باشد (حالت دستی حذف شده است)
       let optionsHtml = '<option value="">-- هیچ قطعه‌ای در دیتابیس برای این تجهیز یافت نشد (ثبت دستی غیرفعال است) --</option>';
       select.innerHTML = optionsHtml;
       select.selectedIndex = 0;
@@ -3753,8 +3976,11 @@ async function handleGraphFormSubmit(e) {
   }
 
   const asettInputEl = document.getElementById('asettInput');
-  const asett = asettInputEl ? asettInputEl.value.trim() : '';
+  const rawAsettInput = asettInputEl ? asettInputEl.value.trim() : '';
   const rebuildable = getSelectedRebuildableValue();
+  const rebSelectEl = document.getElementById('rebuildableSelect');
+  const rebOptMeta = rebSelectEl && rebSelectEl.selectedIndex >= 0 ? rebSelectEl.options[rebSelectEl.selectedIndex] : null;
+  const assetFromSelectedOpt = rebOptMeta ? (rebOptMeta.getAttribute('data-asset') || '').trim() : '';
   const reportNotesEl = document.getElementById('reportNotesInput');
   const reportNotes = reportNotesEl ? reportNotesEl.value.trim() : '';
 
@@ -3795,6 +4021,7 @@ async function handleGraphFormSubmit(e) {
   }
 
   const primaryActivity = activities[0];
+  const asett = assetFromSelectedOpt || (primaryActivity.asett || '').trim() || rawAsettInput;
   const activityTypeSummary = activities.map((a) => a.type).join(' | ');
 
   // تصاویر ثبت شده (پشتیبانی از چند عکس)
@@ -3960,7 +4187,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.8 called');
+  console.log('resetGraphForm v3.3.9 called');
   
   const safeSet = (id, val) => {
     try {
@@ -6093,12 +6320,20 @@ function findAssetDescriptionByRebuildable(code, asettVal) {
 
   if (assets.length > 0) {
     if (asettNorm) {
-      const exactMatch = assets.find((a) =>
+      const exactFullMatch = assets.find((a) =>
         norm(a.asset) === asettNorm &&
         norm(a.rebuildable) === codeNorm &&
         String(a.description || '').trim() !== ''
       );
-      if (exactMatch) return String(exactMatch.description).trim();
+      if (exactFullMatch) return String(exactFullMatch.description).trim();
+
+      const exactShortMatch = assets.find((a) =>
+        a.assetShort &&
+        norm(a.assetShort) === asettNorm &&
+        norm(a.rebuildable) === codeNorm &&
+        String(a.description || '').trim() !== ''
+      );
+      if (exactShortMatch) return String(exactShortMatch.description).trim();
     }
 
     // کدهای انتقال ویژه بین واحدهای مختلف توضیحات متفاوت دارند؛ بنابراین از تطبیق عمومی صرف‌نظر می‌کنیم
@@ -6129,13 +6364,73 @@ function findAssetDescriptionByAsett(asettVal) {
 
   if (assets.length > 0) {
     const match = assets.find((a) =>
-      norm(a.asset) === asettNorm &&
+      (norm(a.asset) === asettNorm || (a.assetShort && norm(a.assetShort) === asettNorm)) &&
       String(a.description || '').trim() !== ''
     );
     if (match) return String(match.description).trim();
   }
 
   return '';
+}
+
+// بازیابی عنوان کامل ASETT (مثلاً EP-OP-02-CAM-01) برای نمایش در کارتابل و گزارش‌گیری مدیران
+function resolveFullAssetInfo(rawAsett, rebCodes) {
+  const cleanAsett = rawAsett !== undefined && rawAsett !== null ? String(rawAsett).trim() : '';
+  const codesList = (Array.isArray(rebCodes) ? rebCodes : [rebCodes])
+    .map((c) => String(c || '').trim())
+    .filter((c) => c && c !== '---' && c !== 'نامشخص');
+
+  const cloudSt = typeof getCloudState === 'function' ? getCloudState() : null;
+  const assets = (Array.isArray(window.AppState.assetRecords) && window.AppState.assetRecords.length > 0)
+    ? window.AppState.assetRecords
+    : (Array.isArray(cloudSt?.assets) ? cloudSt.assets : []);
+
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  const rawNorm = norm(cleanAsett && cleanAsett !== '---' ? cleanAsett : '');
+  const codeNorms = codesList.map(norm);
+
+  if (assets.length > 0) {
+    if (rawNorm) {
+      // ۱. تطبیق دقیق با ASETT کامل و قطعه
+      if (codeNorms.length > 0) {
+        const byFullAndCode = assets.find((a) => norm(a.asset) === rawNorm && codeNorms.includes(norm(a.rebuildable)));
+        if (byFullAndCode) {
+          return { full: String(byFullAndCode.asset).trim(), short: String(byFullAndCode.assetShort || '').trim() };
+        }
+      }
+      // ۲. تطبیق دقیق با ASETT کامل
+      const byFull = assets.find((a) => norm(a.asset) === rawNorm);
+      if (byFull) {
+        return { full: String(byFull.asset).trim(), short: String(byFull.assetShort || '').trim() };
+      }
+      // ۳. تطبیق از طریق بخش مشکی (assetShort) + Rebuildable ID
+      if (codeNorms.length > 0) {
+        const byShortAndCode = assets.find((a) => a.assetShort && norm(a.assetShort) === rawNorm && codeNorms.includes(norm(a.rebuildable)));
+        if (byShortAndCode) {
+          return { full: String(byShortAndCode.asset).trim(), short: String(byShortAndCode.assetShort || '').trim() };
+        }
+      }
+    }
+
+    // ۴. بازیابی از روی Rebuildable ID یکتا در صورت نبود یا کوتاه بودن ASETT
+    if (codeNorms.length > 0) {
+      const codeMatches = assets.filter((a) => codeNorms.includes(norm(a.rebuildable)));
+      if (codeMatches.length === 1) {
+        return { full: String(codeMatches[0].asset).trim(), short: String(codeMatches[0].assetShort || '').trim() };
+      }
+    }
+  }
+
+  return { full: cleanAsett || '---', short: '' };
+}
+
+function renderAsettEntriesHtml(entries, fallbackText, baseColorClass = 'text-amber-400') {
+  if (Array.isArray(entries) && entries.length > 0) {
+    return entries
+      .map((e) => renderFullAssetWithSuffixHtml(e.full, e.short, baseColorClass))
+      .join('<span class="text-slate-500 mx-1">|</span>');
+  }
+  return renderFullAssetWithSuffixHtml(fallbackText || '---', '', baseColorClass);
 }
 
 function resolveTransferPresetDescription(code, transferType, unitName) {
@@ -6162,9 +6457,21 @@ function getReportRowData(r, idx) {
   const supervision = op.supervision || '---';
   const unit = op.unit || '---';
   const role = op.role || '---';
-  const asett = r.asett || cond.asett || '---';
+  const rawAsett = r.asett || cond.asett || '---';
 
   // استخراج تفکیک‌شده تمامی فیلدهای اختصاصی فعالیت‌ها (شامل چند فعالیت در یک رکورد) همراه با توضیحات فارسی هر Rebuildable ID
+  const asettEntryMap = new Map();
+  const pushAsettEntry = (candidateAsett, rebList) => {
+    const resolved = resolveFullAssetInfo(candidateAsett, rebList);
+    const fullStr = String(resolved.full || '').trim();
+    if (!fullStr || fullStr === '---') return;
+    if (!asettEntryMap.has(fullStr)) {
+      asettEntryMap.set(fullStr, resolved.short || '');
+    } else if (resolved.short && !asettEntryMap.get(fullStr)) {
+      asettEntryMap.set(fullStr, resolved.short);
+    }
+  };
+
   const oldRebMap = new Map();
   const newRebMap = new Map();
   const transferValues = [];
@@ -6191,8 +6498,11 @@ function getReportRowData(r, idx) {
 
   const collectFromCond = (c, actFallbackReb, actFallbackDesc, actAsett) => {
     if (!c) return;
-    const lookupAsett = actAsett || c.asset || asett;
+    const lookupAsett = actAsett || c.asset || rawAsett;
     const oldCode = c.oldRebuildable || actFallbackReb || '';
+    if (lookupAsett && lookupAsett !== '---') {
+      pushAsettEntry(lookupAsett, [oldCode, c.newRebuildable]);
+    }
     if (oldCode) {
       const oldDesc = (
         actFallbackDesc ||
@@ -6253,7 +6563,8 @@ function getReportRowData(r, idx) {
   if (Array.isArray(r.rebuildableReplacements)) {
     r.rebuildableReplacements.forEach((rep) => {
       if (!rep) return;
-      const repAsett = rep.asset || asett;
+      const repAsett = rep.asset || rawAsett;
+      pushAsettEntry(repAsett, [rep.oldRebuildable, rep.newRebuildable]);
       if (rep.oldRebuildable) {
         const oldRepDesc = findAssetDescriptionByRebuildable(rep.oldRebuildable, repAsett);
         setRebEntry(oldRebMap, rep.oldRebuildable, oldRepDesc);
@@ -6281,10 +6592,17 @@ function getReportRowData(r, idx) {
       cond.oldRebuildableDesc ||
       cond.rebuildableDesc ||
       r.rebuildableDesc ||
-      findAssetDescriptionByRebuildable(fallbackCode, asett)
+      findAssetDescriptionByRebuildable(fallbackCode, rawAsett)
     );
     setRebEntry(oldRebMap, fallbackCode, fallbackDesc);
   }
+
+  if (asettEntryMap.size === 0 && rawAsett && rawAsett !== '---') {
+    pushAsettEntry(rawAsett, [...oldRebMap.keys(), ...newRebMap.keys()]);
+  }
+
+  const asettEntries = Array.from(asettEntryMap.entries()).map(([full, short]) => ({ full, short }));
+  const asett = asettEntries.length > 0 ? asettEntries.map((e) => e.full).join(' | ') : rawAsett;
 
   const oldRebuildableEntries = Array.from(oldRebMap.entries()).map(([code, desc]) => ({ code, desc }));
   const newRebuildableEntries = Array.from(newRebMap.entries()).map(([code, desc]) => ({ code, desc }));
@@ -6305,8 +6623,14 @@ function getReportRowData(r, idx) {
       if (e.desc) pushAsettDesc(e.desc);
     });
   }
-  if (asettDescList.length === 0 && asett && asett !== '---') {
-    const fallbackAsettDesc = findAssetDescriptionByAsett(asett);
+  if (asettDescList.length === 0) {
+    asettEntries.forEach((e) => {
+      const d = findAssetDescriptionByAsett(e.full);
+      if (d) pushAsettDesc(d);
+    });
+  }
+  if (asettDescList.length === 0 && rawAsett && rawAsett !== '---') {
+    const fallbackAsettDesc = findAssetDescriptionByAsett(rawAsett);
     if (fallbackAsettDesc) pushAsettDesc(fallbackAsettDesc);
   }
   const asettDesc = asettDescList.join(' | ');
@@ -6390,6 +6714,7 @@ function getReportRowData(r, idx) {
     unit,
     role,
     asett,
+    asettEntries,
     asettDesc,
     asettDescList,
     asettWithDesc,
@@ -6444,16 +6769,19 @@ function applyAdminFilters() {
       const opName = r.operator ? `${r.operator.firstName} ${r.operator.lastName} ${r.operator.personnelId}`.toLowerCase() : '';
       const colleagues = (r.colleagues || []).map(c => typeof c === 'object' && c !== null ? `${c.name} ${c.code}` : c).join(' ').toLowerCase();
       const cond = r.conditionalFields || {};
+      const resolvedAsett = resolveFullAssetInfo(r.asett || '', [r.rebuildable, cond.oldRebuildable, cond.newRebuildable]);
+      const fullAsettSearch = `${resolvedAsett.full || ''} ${resolvedAsett.short || ''}`.toLowerCase();
       const asettLookup = findAssetDescriptionByAsett(r.asett || '');
       const actDetails = Array.isArray(r.activities)
         ? r.activities.map(a => {
             const c = a.conditionalFields || {};
+            const actResolved = resolveFullAssetInfo(a.asett || c.asset || r.asett || '', [a.rebuildable, c.oldRebuildable, c.newRebuildable]);
             const oldLookup = findAssetDescriptionByRebuildable(c.oldRebuildable || a.rebuildable || '', a.asett || r.asett || '');
             const newLookup = c.newRebuildable ? findAssetDescriptionByRebuildable(c.newRebuildable, a.asett || r.asett || '') : '';
-            return `${a.type || ''} ${a.rebuildable || ''} ${a.rebuildableDesc || ''} ${oldLookup} ${c.oldRebuildable || ''} ${c.oldRebuildableDesc || ''} ${c.newRebuildable || ''} ${c.newRebuildableDesc || ''} ${newLookup} ${c.referenceTool || ''} ${c.footage || ''} ${c.equipmentId || ''} ${c.deviceTag || ''} ${c.transferLabel || ''} ${c.warehouseDescription || ''}`;
+            return `${a.type || ''} ${a.asett || ''} ${actResolved.full || ''} ${actResolved.short || ''} ${a.rebuildable || ''} ${a.rebuildableDesc || ''} ${oldLookup} ${c.oldRebuildable || ''} ${c.oldRebuildableDesc || ''} ${c.newRebuildable || ''} ${c.newRebuildableDesc || ''} ${newLookup} ${c.referenceTool || ''} ${c.footage || ''} ${c.equipmentId || ''} ${c.deviceTag || ''} ${c.transferLabel || ''} ${c.warehouseDescription || ''}`;
           }).join(' ').toLowerCase()
         : `${r.activityType || ''} ${r.rebuildableDesc || ''} ${findAssetDescriptionByRebuildable(cond.oldRebuildable || r.rebuildable || '', r.asett || '')} ${cond.oldRebuildable || ''} ${cond.oldRebuildableDesc || ''} ${cond.newRebuildable || ''} ${cond.newRebuildableDesc || ''} ${cond.newRebuildable ? findAssetDescriptionByRebuildable(cond.newRebuildable, r.asett || '') : ''} ${cond.referenceTool || ''} ${cond.footage || ''} ${cond.equipmentId || ''} ${cond.deviceTag || ''} ${cond.transferLabel || ''} ${cond.warehouseDescription || ''}`.toLowerCase();
-      return notes.includes(search) || asett.includes(search) || asettLookup.toLowerCase().includes(search) || rebuild.includes(search) || opName.includes(search) || colleagues.includes(search) || actDetails.includes(search);
+      return notes.includes(search) || asett.includes(search) || fullAsettSearch.includes(search) || asettLookup.toLowerCase().includes(search) || rebuild.includes(search) || opName.includes(search) || colleagues.includes(search) || actDetails.includes(search);
     });
   }
 
@@ -6605,7 +6933,7 @@ function renderReportsTable(list) {
       ? 'min-w-[175px] max-w-[260px] align-top'
       : 'whitespace-nowrap';
     const asettCellHtml = `
-      <div class="font-mono text-xs text-amber-400 whitespace-nowrap font-bold">${escapeHtml(d.asett)}</div>
+      <div class="font-mono text-xs whitespace-nowrap font-bold">${renderAsettEntriesHtml(d.asettEntries, d.asett, 'text-amber-400')}</div>
       ${d.asettDescList.length > 0
         ? `<div class="text-[11px] text-slate-300 font-sans font-normal leading-relaxed whitespace-normal break-words mt-0.5">${d.asettDescList.map((desc, descIdx) => `<div class="${descIdx > 0 ? 'mt-1 pt-1 border-t border-slate-800/70' : ''}">${escapeHtml(desc)}</div>`).join('')}</div>`
         : ''}
@@ -6947,7 +7275,7 @@ function showDetailModal(id) {
             }
             const asettDetailHtml = `
               <div>
-                <div class="font-mono text-amber-300 font-bold">${escapeHtml(detailRow.asett)}</div>
+                <div class="font-mono font-bold">${renderAsettEntriesHtml(detailRow.asettEntries, detailRow.asett, 'text-amber-300')}</div>
                 ${detailRow.asettDescList.length > 0 ? `<div class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">${detailRow.asettDescList.map((desc) => escapeHtml(desc)).join('<br>')}</div>` : ''}
               </div>
             `;
@@ -9769,11 +10097,12 @@ function applyAssetFiltersAndRender() {
   if (q) {
     list = list.filter(r => {
       const assetStr = (r.asset || '').toLowerCase();
+      const assetShortStr = (r.assetShort || '').toLowerCase();
       const rebStr = (r.rebuildable || '').toLowerCase();
       const descStr = (r.description || '').toLowerCase();
       const supStr = (r.supervision || '').toLowerCase();
       const unitStr = (r.unit || '').toLowerCase();
-      return assetStr.includes(q) || rebStr.includes(q) || descStr.includes(q) || supStr.includes(q) || unitStr.includes(q);
+      return assetStr.includes(q) || assetShortStr.includes(q) || rebStr.includes(q) || descStr.includes(q) || supStr.includes(q) || unitStr.includes(q);
     });
   }
 
@@ -9833,7 +10162,7 @@ function renderAssetRebuildableTable(list, scope) {
         <!-- ۲. ASETT -->
         <td class="py-3 px-4 font-extrabold text-slate-100">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-slate-100 font-bold">${escapeHtml(r.asset || '---')}</span>
+            <span class="font-bold font-mono" dir="ltr">${renderFullAssetWithSuffixHtml(r.asset || '---', r.assetShort || '', 'text-slate-100')}</span>
             ${countForAsset > 1 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-950/70 text-cyan-300 border border-cyan-800 font-mono" title="این تجهیز دارای ${countForAsset} قطعه بازسازی در لیست می‌باشد">${countForAsset} قطعه</span>` : ''}
           </div>
         </td>
@@ -10198,7 +10527,14 @@ async function handleEditAssetSubmit(e) {
   const supSelect = document.getElementById('editAssetSupervision');
   const unitSelect = document.getElementById('editAssetUnit');
 
-  record.asset = document.getElementById('editAssetName').value.trim();
+  const newAssetName = document.getElementById('editAssetName').value.trim();
+  record.asset = newAssetName;
+  if (record.assetShort) {
+    const cleanShort = String(record.assetShort).trim();
+    if (!cleanShort || !newAssetName.toLowerCase().startsWith(cleanShort.toLowerCase()) || newAssetName.length <= cleanShort.length) {
+      record.assetShort = '';
+    }
+  }
   record.rebuildable = document.getElementById('editAssetRebuildableName').value.trim();
   record.description = document.getElementById('editAssetDescription').value.trim();
 
@@ -10346,7 +10682,7 @@ async function handleAssetExcelUpload(event) {
       return;
     }
 
-    const workbook = XLSX.read(data, { type: 'array' });
+    const workbook = XLSX.read(data, { type: 'array', cellHTML: true, cellStyles: true });
     const firstSheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[firstSheetName];
     const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
@@ -10377,6 +10713,12 @@ async function handleAssetExcelUpload(event) {
       idxUnit = 5;
     }
 
+    const sheetRange = worksheet['!ref'] ? XLSX.utils.decode_range(worksheet['!ref']) : { s: { r: 0, c: 0 } };
+    const existingRecords = Array.isArray(window.AppState.assetRecords) ? window.AppState.assetRecords : [];
+    const usedExistingIds = new Set();
+    const seenBatchKeys = new Set();
+    const normKey = (v) => String(v || '').trim().toLowerCase();
+
     const recordsToImport = [];
     let skippedCount = 0;
 
@@ -10384,8 +10726,15 @@ async function handleAssetExcelUpload(event) {
       const row = rows[i];
       if (!row || row.length === 0) continue;
 
-      const assetName = String(row[idxAsset] || '').trim();
-      const rebName = String(row[idxReb] || '').trim();
+      const cellAddr = (idxAsset >= 0)
+        ? XLSX.utils.encode_cell({ r: sheetRange.s.r + i, c: sheetRange.s.c + idxAsset })
+        : '';
+      const assetCell = cellAddr ? worksheet[cellAddr] : null;
+      const extracted = extractAssetFullAndBlackText(assetCell, idxAsset >= 0 ? row[idxAsset] : '');
+      const assetName = extracted.fullText;
+      const assetShort = extracted.assetShort;
+
+      const rebName = String((idxReb >= 0 ? row[idxReb] : '') || '').trim();
       const desc = idxDesc !== -1 ? String(row[idxDesc] || '').trim() : '';
       let rowSup = idxSup !== -1 ? String(row[idxSup] || '').trim() : '';
       let rowUnit = idxUnit !== -1 ? String(row[idxUnit] || '').trim() : '';
@@ -10413,15 +10762,42 @@ async function handleAssetExcelUpload(event) {
         rowUnit = 'واحد عمومی';
       }
 
-      recordsToImport.push({
-        asset: assetName || 'تجهیز نامشخص',
-        rebuildable: rebName || 'قطعه نامشخص',
+      const finalAsset = assetName || 'تجهیز نامشخص';
+      const finalReb = rebName || 'قطعه نامشخص';
+      const batchKey = `${normKey(finalAsset)}||${normKey(finalReb)}`;
+      if (seenBatchKeys.has(batchKey)) continue;
+      seenBatchKeys.add(batchKey);
+
+      // جلوگیری از تکرار و ارتقای خودکار رکورد قدیمی هم‌نام در صورت وجود
+      let matchedExisting = existingRecords.find((e) =>
+        !usedExistingIds.has(String(e.id)) &&
+        normKey(e.rebuildable) === normKey(finalReb) &&
+        normKey(e.asset) === normKey(finalAsset)
+      );
+      if (!matchedExisting && assetShort) {
+        matchedExisting = existingRecords.find((e) =>
+          !usedExistingIds.has(String(e.id)) &&
+          normKey(e.rebuildable) === normKey(finalReb) &&
+          normKey(e.asset) === normKey(assetShort)
+        );
+      }
+
+      const itemPayload = {
+        asset: finalAsset,
+        assetShort: assetShort,
+        rebuildable: finalReb,
         description: desc,
         supervision: rowSup,
         unit: rowUnit,
-        createdAt: new Date().toISOString(),
+        createdAt: matchedExisting?.createdAt || new Date().toISOString(),
         importedFromExcel: true
-      });
+      };
+      if (matchedExisting && matchedExisting.id) {
+        itemPayload.id = String(matchedExisting.id);
+        usedExistingIds.add(itemPayload.id);
+      }
+
+      recordsToImport.push(itemPayload);
     }
 
     if (recordsToImport.length === 0) {

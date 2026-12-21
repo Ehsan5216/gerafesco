@@ -35,6 +35,7 @@ export interface OrgStructureData {
 export interface AssetItem {
   id: string;
   asset: string;
+  assetShort?: string;
   rebuildable: string;
   description: string;
   supervision: string;
@@ -476,7 +477,8 @@ export function applyLocalAssetReplacements(replacements: LocalAssetReplacement[
     let matched = false;
     for (const item of cloudCache.assets) {
       const byId = recId && String(item.id) === recId;
-      const byAssetAndOld = assetNorm && oldNorm && norm(item.asset) === assetNorm && norm(item.rebuildable) === oldNorm;
+      const itemAssetMatches = assetNorm && (norm(item.asset) === assetNorm || (item.assetShort && norm(item.assetShort) === assetNorm));
+      const byAssetAndOld = Boolean(itemAssetMatches && oldNorm && norm(item.rebuildable) === oldNorm);
       if (byId || (!recId && byAssetAndOld) || (recId && !matched && byAssetAndOld)) {
         item.rebuildable = newReb;
         if (rep.transferredToWarehouse && rep.newDescription) {
