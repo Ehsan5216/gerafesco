@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.15';
+var APP_VERSION = '3.3.16';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -1328,7 +1328,7 @@ function activateWarehousePresetForUnit(unitObj, fallbackUnitName = '') {
   const notice = document.getElementById('warehouseTransferNotice');
   const noticeText = document.getElementById('warehouseTransferNoticeText');
   if (noticeText) {
-    noticeText.textContent = `${preset.label} فعال شد: ${code} (${resolvedUnitName}) | توضیحات پس از ثبت: «${description}»`;
+    noticeText.textContent = `${preset.label} فعال شد: انبارک ${code} (${resolvedUnitName}) | وضعیت محل پس از ثبت: AU-0000 (خالی)`;
   }
   if (notice) notice.classList.remove('hidden');
   if (typeof showToast === 'function') {
@@ -1496,31 +1496,68 @@ function applyTransferToRepairShop() {
   return applyTransferPreset('repair_shop');
 }
 
+function isWarehouseAssetCodeClient(assetCode) {
+  const up = String(assetCode || '').trim().toUpperCase();
+  if (!up) return false;
+  if (up.startsWith('WH-')) return true;
+  const units = typeof getStoredUnits === 'function' ? getStoredUnits() : [];
+  return units.some((u) => String(u.warehouseAssetId || '').trim().toUpperCase() === up);
+}
+
 function collectRebuildableReplacements(activities, defaultAsett, defaultRebuildable) {
   const defaultWarehouseDesc = getWarehouseDescriptionForOperator();
+  const units = typeof getStoredUnits === 'function' ? getStoredUnits() : [];
   const replacements = [];
   const seen = new Set();
 
   (activities || []).forEach((act) => {
+    const actType = String((act && act.type) || '').trim();
     const c = (act && act.conditionalFields) || {};
-    const newReb = String(c.newRebuildable || '').trim();
-    if (!newReb) return;
+    const rawNewReb = String(c.newRebuildable || '').trim();
+    let transferredToWarehouse = !!c.transferredToWarehouse;
+    let warehouseAssetId = String(c.warehouseAssetId || '').trim();
+
+    if (!transferredToWarehouse && actType === 'دمونتاژ تجهیزات' && rawNewReb && isWarehouseAssetCodeClient(rawNewReb)) {
+      transferredToWarehouse = true;
+      warehouseAssetId = rawNewReb;
+    }
+    if (transferredToWarehouse && !warehouseAssetId && rawNewReb && !['AU-0000', 'AU-00000'].includes(rawNewReb.toUpperCase())) {
+      warehouseAssetId = rawNewReb;
+    }
+
+    const fieldNewReb = transferredToWarehouse
+      ? 'AU-0000'
+      : (rawNewReb || (actType === 'دمونتاژ تجهیزات' ? 'AU-0000' : ''));
+
+    if (!fieldNewReb && !warehouseAssetId) return;
+
     const oldReb = String(c.oldRebuildable || act.rebuildable || defaultRebuildable || '').trim();
+    const oldDescription = String(c.oldRebuildableDesc || act.rebuildableDesc || '').trim();
     const assetName = String(c.asset || act.asett || defaultAsett || '').trim();
     const assetRecordId = String(c.assetRecordId || '').trim();
-    const transferredToWarehouse = !!c.transferredToWarehouse;
+    const matchedWhUnit = warehouseAssetId
+      ? units.find((u) => String(u.warehouseAssetId || '').trim().toUpperCase() === warehouseAssetId.toUpperCase())
+      : null;
+    const warehouseUnit = String(c.warehouseUnit || matchedWhUnit?.name || '').trim();
+    const warehouseSupervision = String(c.warehouseSupervision || matchedWhUnit?.supervision || '').trim();
     const newDescription = transferredToWarehouse
-      ? String(c.warehouseDescription || defaultWarehouseDesc).trim()
-      : undefined;
-    const key = `${assetRecordId}|${assetName.toLowerCase()}|${oldReb.toLowerCase()}|${newReb.toLowerCase()}|${transferredToWarehouse ? '1' : '0'}`;
+      ? String(c.warehouseDescription || (warehouseUnit ? `انبارک ${warehouseUnit}` : defaultWarehouseDesc)).trim()
+      : String(c.newRebuildableDesc || '').trim() || undefined;
+
+    const key = `${assetRecordId}|${assetName.toLowerCase()}|${oldReb.toLowerCase()}|${fieldNewReb.toLowerCase()}|${warehouseAssetId.toLowerCase()}|${transferredToWarehouse ? '1' : '0'}`;
     if (seen.has(key)) return;
     seen.add(key);
     replacements.push({
+      actionType: actType,
       assetRecordId,
       asset: assetName,
       oldRebuildable: oldReb,
-      newRebuildable: newReb,
+      oldDescription,
+      newRebuildable: fieldNewReb,
       transferredToWarehouse,
+      warehouseAssetId,
+      warehouseUnit,
+      warehouseSupervision,
       newDescription
     });
   });
@@ -1532,38 +1569,135 @@ function applyLocalAssetReplacements(replacements) {
   if (!Array.isArray(replacements) || replacements.length === 0) return 0;
   let changed = 0;
   const norm = (v) => String(v || '').trim().toLowerCase();
+  const units = typeof getStoredUnits === 'function' ? getStoredUnits() : [];
 
   if (Array.isArray(window.AppState.assetRecords)) {
     replacements.forEach((rep) => {
-      const newReb = String(rep.newRebuildable || '').trim();
-      if (!newReb) return;
+      const actionType = String(rep.actionType || '').trim();
+      const rawNewReb = String(rep.newRebuildable || '').trim();
+      let transferred = !!rep.transferredToWarehouse;
+      let warehouseAssetId = String(rep.warehouseAssetId || '').trim();
+
+      if (!transferred && actionType === 'دمونتاژ تجهیزات' && rawNewReb && isWarehouseAssetCodeClient(rawNewReb)) {
+        transferred = true;
+        warehouseAssetId = rawNewReb;
+      }
+      if (transferred && !warehouseAssetId && rawNewReb && !['AU-0000', 'AU-00000'].includes(rawNewReb.toUpperCase())) {
+        warehouseAssetId = rawNewReb;
+      }
+
+      const fieldNewReb = transferred
+        ? 'AU-0000'
+        : (rawNewReb || (actionType === 'دمونتاژ تجهیزات' ? 'AU-0000' : ''));
+
+      if (!fieldNewReb && !warehouseAssetId) return;
+
       const recId = String(rep.assetRecordId || '').trim();
       const assetNorm = norm(rep.asset);
       const oldNorm = norm(rep.oldRebuildable);
+      const oldRebRaw = String(rep.oldRebuildable || '').trim();
+
+      let srcDesc = String(rep.oldDescription || '').trim();
+      let srcSup = '';
+      let srcUnit = '';
+
+      // ۱. به‌روزرسانی ردیف تجهیز محل (در دمونتاژ به AU-0000 بدون تغییر توضیحات محل، و در مونتاژ به Rebuildable جدید)
       let matched = false;
-
-      window.AppState.assetRecords.forEach((item) => {
-        const byId = recId && String(item.id) === recId;
-        const itemAssetMatches = assetNorm && (norm(item.asset) === assetNorm || (item.assetShort && norm(item.assetShort) === assetNorm));
-        const byAssetAndOld = Boolean(itemAssetMatches && oldNorm && norm(item.rebuildable) === oldNorm);
-        if (byId || (!recId && byAssetAndOld) || (recId && !matched && byAssetAndOld)) {
-          item.rebuildable = newReb;
-          if (rep.transferredToWarehouse && rep.newDescription) {
-            item.description = String(rep.newDescription).trim();
+      if (fieldNewReb) {
+        window.AppState.assetRecords.forEach((item) => {
+          const byId = recId && String(item.id) === recId;
+          const itemAssetMatches = assetNorm && (norm(item.asset) === assetNorm || (item.assetShort && norm(item.assetShort) === assetNorm));
+          const byAssetAndOld = Boolean(itemAssetMatches && oldNorm && norm(item.rebuildable) === oldNorm);
+          if (byId || (!recId && byAssetAndOld) || (recId && !matched && byAssetAndOld)) {
+            if (!srcDesc && item.description) srcDesc = String(item.description).trim();
+            if (!srcSup && item.supervision) srcSup = String(item.supervision).trim();
+            if (!srcUnit && item.unit) srcUnit = String(item.unit).trim();
+            item.rebuildable = fieldNewReb;
+            matched = true;
+            changed += 1;
           }
-          matched = true;
-          changed += 1;
+        });
+
+        if (!matched && !assetNorm && oldNorm) {
+          const fallbackItem = window.AppState.assetRecords.find((a) => norm(a.rebuildable) === oldNorm);
+          if (fallbackItem) {
+            if (!srcDesc && fallbackItem.description) srcDesc = String(fallbackItem.description).trim();
+            if (!srcSup && fallbackItem.supervision) srcSup = String(fallbackItem.supervision).trim();
+            if (!srcUnit && fallbackItem.unit) srcUnit = String(fallbackItem.unit).trim();
+            fallbackItem.rebuildable = fieldNewReb;
+            matched = true;
+            changed += 1;
+          }
         }
-      });
+      }
 
-      if (!matched && !assetNorm && oldNorm) {
-        const fallbackItem = window.AppState.assetRecords.find((a) => norm(a.rebuildable) === oldNorm);
-        if (fallbackItem) {
-          fallbackItem.rebuildable = newReb;
-          if (rep.transferredToWarehouse && rep.newDescription) {
-            fallbackItem.description = String(rep.newDescription).trim();
+      // ۲. در صورت دمونتاژ و انتقال به انبارک بخش، ثبت Rebuildable دمونتاژشده در Asset ID انبارک مربوطه
+      if (
+        transferred &&
+        warehouseAssetId &&
+        oldRebRaw &&
+        oldRebRaw.toUpperCase() !== 'AU-0000' &&
+        oldRebRaw.toUpperCase() !== 'AU-00000'
+      ) {
+        const matchedWhUnit = units.find(
+          (u) => String(u.warehouseAssetId || '').trim().toUpperCase() === warehouseAssetId.toUpperCase()
+        );
+        const partDesc = srcDesc || String(rep.newDescription || '').trim() || 'قطعه منتقل‌شده به انبارک';
+        const partSup = String(rep.warehouseSupervision || matchedWhUnit?.supervision || srcSup || '').trim();
+        const partUnit = String(rep.warehouseUnit || matchedWhUnit?.name || srcUnit || '').trim();
+        const whNorm = norm(warehouseAssetId);
+
+        const existingSame = window.AppState.assetRecords.find(
+          (a) => (norm(a.asset) === whNorm || norm(a.assetShort) === whNorm) && norm(a.rebuildable) === oldNorm
+        );
+        if (existingSame) {
+          if (!existingSame.description && partDesc) {
+            existingSame.description = partDesc;
+            changed += 1;
           }
-          changed += 1;
+        } else {
+          const emptySlot = window.AppState.assetRecords.find(
+            (a) =>
+              (norm(a.asset) === whNorm || norm(a.assetShort) === whNorm) &&
+              ['', 'au-0000', 'au-00000'].includes(norm(a.rebuildable))
+          );
+          if (emptySlot) {
+            emptySlot.rebuildable = oldRebRaw;
+            emptySlot.description = partDesc;
+            if (partSup) emptySlot.supervision = partSup;
+            if (partUnit) emptySlot.unit = partUnit;
+            changed += 1;
+          } else {
+            window.AppState.assetRecords.unshift({
+              id: `wh_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+              asset: warehouseAssetId,
+              assetShort: warehouseAssetId,
+              rebuildable: oldRebRaw,
+              description: partDesc,
+              supervision: partSup,
+              unit: partUnit,
+              importedFromExcel: false,
+              createdAt: new Date().toISOString()
+            });
+            changed += 1;
+          }
+        }
+      }
+
+      // ۳. در صورت مونتاژ قطعه روی تجهیز محل (غیرانبارکی)، حذف قطعه نصب‌شده از موجودی انبارک‌ها
+      if (
+        !transferred &&
+        fieldNewReb &&
+        fieldNewReb.toUpperCase() !== 'AU-0000' &&
+        fieldNewReb.toUpperCase() !== 'AU-00000'
+      ) {
+        const newNorm = norm(fieldNewReb);
+        const beforeLen = window.AppState.assetRecords.length;
+        window.AppState.assetRecords = window.AppState.assetRecords.filter(
+          (a) => !(norm(a.rebuildable) === newNorm && isWarehouseAssetCodeClient(a.asset) && norm(a.asset) !== assetNorm)
+        );
+        if (window.AppState.assetRecords.length !== beforeLen) {
+          changed += beforeLen - window.AppState.assetRecords.length;
         }
       }
     });
@@ -1723,36 +1857,67 @@ function addSelectedActivity() {
     if (rebuildableDesc) {
       conditionalFields.oldRebuildableDesc = rebuildableDesc;
     }
+    const selElMeta = document.getElementById('rebuildableSelect');
+    const selOptMeta = selElMeta && selElMeta.selectedIndex >= 0 ? selElMeta.options[selElMeta.selectedIndex] : null;
+    const assetRecordId = selOptMeta ? (selOptMeta.getAttribute('data-id') || '').trim() : '';
+    const assetFromOpt = selOptMeta ? (selOptMeta.getAttribute('data-asset') || '').trim() : '';
+    const asettInputVal = (document.getElementById('asettInput')?.value || '').trim();
+    const resolvedFieldAsset = assetFromOpt || asettInputVal;
+
     if (newRebVal) {
-      const selElMeta = document.getElementById('rebuildableSelect');
-      const selOptMeta = selElMeta && selElMeta.selectedIndex >= 0 ? selElMeta.options[selElMeta.selectedIndex] : null;
-      const assetRecordId = selOptMeta ? (selOptMeta.getAttribute('data-id') || '').trim() : '';
-      const assetFromOpt = selOptMeta ? (selOptMeta.getAttribute('data-asset') || '').trim() : '';
-      const asettInputVal = (document.getElementById('asettInput')?.value || '').trim();
       const activePreset = window._activeTransferPreset;
+      const allUnits = typeof getStoredUnits === 'function' ? getStoredUnits() : [];
+      const newRebUpper = newRebVal.toUpperCase();
+      const matchedUnitByWh = allUnits.find((u) => String(u.warehouseAssetId || '').trim().toUpperCase() === newRebUpper);
       const isQuickTransfer = (
         val === 'دمونتاژ تجهیزات' &&
-        activePreset &&
-        newRebVal.toUpperCase() === activePreset.code.toUpperCase()
+        (
+          (activePreset && newRebUpper === String(activePreset.code || '').toUpperCase()) ||
+          Boolean(matchedUnitByWh) ||
+          newRebUpper.startsWith('WH-')
+        )
       );
 
       conditionalFields.oldRebuildable = rebuildableVal;
-      conditionalFields.newRebuildable = isQuickTransfer ? activePreset.code : newRebVal;
       if (assetRecordId) conditionalFields.assetRecordId = assetRecordId;
-      if (assetFromOpt || asettInputVal) conditionalFields.asset = assetFromOpt || asettInputVal;
+      if (resolvedFieldAsset) conditionalFields.asset = resolvedFieldAsset;
+
       if (isQuickTransfer) {
+        const whCode = (activePreset && newRebUpper === String(activePreset.code || '').toUpperCase())
+          ? activePreset.code
+          : (matchedUnitByWh?.warehouseAssetId || newRebVal);
+        const whUnit = (activePreset && newRebUpper === String(activePreset.code || '').toUpperCase() && activePreset.warehouseUnit)
+          || matchedUnitByWh?.name
+          || getOperatorServiceUnitLabel()
+          || '';
+        const whSup = (activePreset && newRebUpper === String(activePreset.code || '').toUpperCase() && activePreset.warehouseSupervision)
+          || matchedUnitByWh?.supervision
+          || '';
+        const whDesc = (activePreset && newRebUpper === String(activePreset.code || '').toUpperCase() && activePreset.description)
+          ? activePreset.description
+          : (whUnit ? `انبارک ${whUnit}` : getWarehouseDescriptionForOperator());
+
+        conditionalFields.newRebuildable = 'AU-0000';
         conditionalFields.transferredToWarehouse = true;
-        conditionalFields.transferType = activePreset.type;
-        conditionalFields.transferLabel = activePreset.label;
-        conditionalFields.warehouseDescription = activePreset.description;
-        if (activePreset.warehouseUnit) conditionalFields.warehouseUnit = activePreset.warehouseUnit;
-        if (activePreset.warehouseSupervision) conditionalFields.warehouseSupervision = activePreset.warehouseSupervision;
+        conditionalFields.warehouseAssetId = whCode;
+        conditionalFields.transferType = activePreset?.type || 'warehouse';
+        conditionalFields.transferLabel = activePreset?.label || DISASSEMBLY_TRANSFER_PRESETS.warehouse.label;
+        conditionalFields.warehouseDescription = whDesc;
+        if (whUnit) conditionalFields.warehouseUnit = whUnit;
+        if (whSup) conditionalFields.warehouseSupervision = whSup;
       } else {
-        const matchedNewDesc = findAssetDescriptionByRebuildable(newRebVal, assetFromOpt || asettInputVal);
+        conditionalFields.newRebuildable = newRebVal;
+        const matchedNewDesc = findAssetDescriptionByRebuildable(newRebVal, resolvedFieldAsset);
         if (matchedNewDesc) {
           conditionalFields.newRebuildableDesc = matchedNewDesc;
         }
       }
+    } else if (val === 'دمونتاژ تجهیزات') {
+      // دمونتاژ بدون انتقال به انبارک -> خالی شدن محل تجهیز با کد AU-0000
+      conditionalFields.oldRebuildable = rebuildableVal;
+      conditionalFields.newRebuildable = 'AU-0000';
+      if (assetRecordId) conditionalFields.assetRecordId = assetRecordId;
+      if (resolvedFieldAsset) conditionalFields.asset = resolvedFieldAsset;
     }
   } else if (
     val === 'انجام تنظیمات confing/calib (همراه شماره مرجع)' ||
@@ -1951,11 +2116,12 @@ function renderAddedActivitiesList() {
       if (act.conditionalFields.referenceTool) {
         detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-950/70 border border-blue-600/50 text-[11px] font-bold text-blue-300 font-mono">مرجع: ${escapeHtml(act.conditionalFields.referenceTool)}</span>`;
       }
-      if (act.conditionalFields.newRebuildable) {
+      if (act.conditionalFields.newRebuildable || act.conditionalFields.warehouseAssetId) {
         if (act.conditionalFields.transferredToWarehouse) {
           const whDesc = act.conditionalFields.warehouseDescription || 'انبارک قسمت';
           const trLabel = act.conditionalFields.transferLabel || 'انتقال به انبارک بخش';
-          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-500/60 text-[11px] font-bold text-amber-200 max-w-full break-words whitespace-normal">${escapeHtml(trLabel)} → <span class="font-mono">${escapeHtml(act.conditionalFields.newRebuildable)}</span> (${escapeHtml(whDesc)})</span>`;
+          const whCodeDisplay = act.conditionalFields.warehouseAssetId || act.conditionalFields.newRebuildable;
+          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-500/60 text-[11px] font-bold text-amber-200 max-w-full break-words whitespace-normal">${escapeHtml(trLabel)} → <span class="font-mono">${escapeHtml(whCodeDisplay)}</span> (${escapeHtml(whDesc)}) | وضعیت محل: <span class="font-mono text-emerald-300">AU-0000</span></span>`;
         } else {
           detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/60 text-[11px] font-bold text-emerald-300 font-mono">Rebuildable جدید: ${escapeHtml(act.conditionalFields.newRebuildable)}</span>`;
         }
@@ -4715,7 +4881,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.15 called');
+  console.log('resetGraphForm v3.3.16 called');
   
   const safeSet = (id, val) => {
     try {
@@ -6838,8 +7004,8 @@ function findAssetDescriptionByRebuildable(code, asettVal) {
       if (exactShortMatch) return String(exactShortMatch.description).trim();
     }
 
-    // کدهای انتقال ویژه بین واحدهای مختلف توضیحات متفاوت دارند؛ بنابراین از تطبیق عمومی صرف‌نظر می‌کنیم
-    const isSpecialTransferCode = codeNorm === 'au-00000' || codeNorm === 'au-0000100' || codeNorm === 'au-0000200';
+    // کدهای انتقال و خالی بودن (AU-0000 و غیره) بین واحدهای مختلف توضیحات متفاوت دارند؛ بنابراین از تطبیق عمومی صرف‌نظر می‌کنیم
+    const isSpecialTransferCode = codeNorm === 'au-0000' || codeNorm === 'au-00000' || codeNorm === 'au-0000100' || codeNorm === 'au-0000200';
     if (!isSpecialTransferCode) {
       const codeMatch = assets.find((a) =>
         norm(a.rebuildable) === codeNorm &&
@@ -7020,19 +7186,27 @@ function getReportRowData(r, idx) {
       );
       setRebEntry(oldRebMap, oldCode, oldDesc);
     }
-    if (c.newRebuildable) {
-      const newDesc = (
-        c.warehouseDescription ||
-        c.newRebuildableDesc ||
-        findAssetDescriptionByRebuildable(c.newRebuildable, lookupAsett) ||
-        (c.transferredToWarehouse ? resolveTransferPresetDescription(c.newRebuildable, c.transferType, unit) : '')
-      );
-      setRebEntry(newRebMap, c.newRebuildable, newDesc);
+    if (c.newRebuildable || c.warehouseAssetId) {
+      const displayNewCode = c.transferredToWarehouse ? 'AU-0000' : c.newRebuildable;
+      const newDesc = c.transferredToWarehouse
+        ? ''
+        : (
+            c.newRebuildableDesc ||
+            findAssetDescriptionByRebuildable(displayNewCode, lookupAsett) ||
+            ''
+          );
+      if (displayNewCode) {
+        setRebEntry(newRebMap, displayNewCode, newDesc);
+      }
     }
-    if (c.transferredToWarehouse || c.transferLabel || c.warehouseDescription) {
+    if (c.transferredToWarehouse || c.warehouseAssetId || c.transferLabel || c.warehouseDescription) {
       const trLabel = c.transferLabel || 'انتقال به انبارک بخش';
       const whDesc = c.warehouseDescription || '';
-      const combined = whDesc && whDesc !== trLabel ? `${trLabel} (${whDesc})` : trLabel;
+      const whCode = c.warehouseAssetId || '';
+      let combined = trLabel;
+      if (whCode && whDesc) combined = `${trLabel} - ${whCode} (${whDesc})`;
+      else if (whDesc && whDesc !== trLabel) combined = `${trLabel} (${whDesc})`;
+      else if (whCode) combined = `${trLabel} (${whCode})`;
       pushUnique(transferValues, combined);
     }
     if (c.referenceTool) pushUnique(refToolValues, c.referenceTool);
@@ -7076,18 +7250,23 @@ function getReportRowData(r, idx) {
         const oldRepDesc = findAssetDescriptionByRebuildable(rep.oldRebuildable, repAsett);
         setRebEntry(oldRebMap, rep.oldRebuildable, oldRepDesc);
       }
-      if (rep.newRebuildable) {
-        const newRepDesc = (
-          rep.newDescription ||
-          findAssetDescriptionByRebuildable(rep.newRebuildable, repAsett) ||
-          (rep.transferredToWarehouse ? resolveTransferPresetDescription(rep.newRebuildable, '', unit) : '')
-        );
-        setRebEntry(newRebMap, rep.newRebuildable, newRepDesc);
+      if (rep.newRebuildable || rep.warehouseAssetId) {
+        const displayNewRep = rep.transferredToWarehouse ? 'AU-0000' : rep.newRebuildable;
+        const newRepDesc = rep.transferredToWarehouse
+          ? ''
+          : (rep.newDescription || findAssetDescriptionByRebuildable(displayNewRep, repAsett) || '');
+        if (displayNewRep) {
+          setRebEntry(newRebMap, displayNewRep, newRepDesc);
+        }
       }
-      if (rep.transferredToWarehouse || rep.transferLabel || rep.warehouseDescription) {
+      if (rep.transferredToWarehouse || rep.warehouseAssetId || rep.transferLabel || rep.warehouseDescription) {
         const trLabel = rep.transferLabel || 'انتقال به انبارک بخش';
         const whDesc = rep.warehouseDescription || '';
-        const combined = whDesc && whDesc !== trLabel ? `${trLabel} (${whDesc})` : trLabel;
+        const whCode = rep.warehouseAssetId || '';
+        let combined = trLabel;
+        if (whCode && whDesc) combined = `${trLabel} - ${whCode} (${whDesc})`;
+        else if (whDesc && whDesc !== trLabel) combined = `${trLabel} (${whDesc})`;
+        else if (whCode) combined = `${trLabel} (${whCode})`;
         pushUnique(transferValues, combined);
       }
     });
@@ -7256,6 +7435,135 @@ function getReportRowData(r, idx) {
   };
 }
 
+// تبدیل هر رکورد دمونتاژ با انتقال به انبارک به دو سطر مجزا در گزارش‌گیری و کارتابل مدیران:
+// سطر اول: Asset ID محل (با Rebuildable خالی‌شده AU-0000)
+// سطر دوم: Asset ID انبارک بخش (با Rebuildable دمونتاژشده از صفحه اصلی)
+function buildExpandedReportRowsForRecord(r) {
+  const baseRow = getReportRowData(r, 0);
+  const transfers = [];
+  const seenTransfers = new Set();
+
+  const tryPushTransfer = (actType, c, fallbackAsett, fallbackReb, fallbackDesc) => {
+    if (!c || typeof c !== 'object') return;
+    const rawNew = String(c.newRebuildable || '').trim();
+    const rawWh = String(c.warehouseAssetId || '').trim();
+    const rawNewUp = rawNew.toUpperCase();
+    const isDisassembly = String(actType || '').includes('دمونتاژ') || String(r.activityType || '').includes('دمونتاژ');
+    const isWhNew = rawNew && (isWarehouseAssetCodeClient(rawNew) || rawNewUp === 'AU-00000' || rawNewUp === 'AU-0000100' || rawNewUp === 'AU-0000200');
+    const isTransfer = Boolean(c.transferredToWarehouse) || Boolean(rawWh) || (isDisassembly && isWhNew);
+    if (!isTransfer) return;
+
+    const whCode = rawWh || (rawNew && !['AU-0000', ''].includes(rawNewUp) ? rawNew : '');
+    const disassembledReb = String(c.oldRebuildable || fallbackReb || r.rebuildable || '').trim();
+    const fieldAsettRaw = String(fallbackAsett || c.asset || r.asett || '').trim();
+    if (!whCode || !disassembledReb) return;
+
+    const dedupKey = `${fieldAsettRaw.toLowerCase()}|${disassembledReb.toLowerCase()}|${whCode.toLowerCase()}`;
+    if (seenTransfers.has(dedupKey)) return;
+    seenTransfers.add(dedupKey);
+
+    transfers.push({
+      fieldAsettRaw,
+      fieldDescHint: String(fallbackDesc || c.oldRebuildableDesc || c.rebuildableDesc || r.rebuildableDesc || '').trim(),
+      disassembledReb,
+      whCode,
+      whUnitHint: String(c.warehouseUnit || baseRow.unit || '').trim(),
+      whDescHint: String(c.warehouseDescription || '').trim(),
+    });
+  };
+
+  if (Array.isArray(r.activities) && r.activities.length > 0) {
+    r.activities.forEach((act) => {
+      if (!act) return;
+      tryPushTransfer(act.type, act.conditionalFields, act.asett, act.rebuildable, act.rebuildableDesc);
+    });
+  } else {
+    tryPushTransfer(r.activityType, r.conditionalFields, r.asett, r.rebuildable, r.rebuildableDesc);
+  }
+
+  if (transfers.length === 0 && Array.isArray(r.rebuildableReplacements)) {
+    r.rebuildableReplacements.forEach((rep) => {
+      tryPushTransfer(rep?.actionType || r.activityType, rep, rep?.asset, rep?.oldRebuildable, rep?.oldDescription);
+    });
+  }
+
+  if (transfers.length === 0) {
+    return [baseRow];
+  }
+
+  const expanded = [];
+  transfers.forEach((t) => {
+    const resolvedField = resolveFullAssetInfo(t.fieldAsettRaw, [t.disassembledReb, 'AU-0000']);
+    const fieldAsettDisplay = resolvedField.full || t.fieldAsettRaw || '---';
+    const fieldDesc =
+      t.fieldDescHint ||
+      findAssetDescriptionByRebuildable(t.disassembledReb, fieldAsettDisplay) ||
+      findAssetDescriptionByAsett(fieldAsettDisplay) ||
+      '';
+    const fieldDescList = fieldDesc ? [fieldDesc] : [];
+
+    // سطر اول: ASSET ID محل و Rebuildable ID خالی (AU-0000)
+    expanded.push({
+      ...baseRow,
+      asett: fieldAsettDisplay,
+      asettEntries: fieldAsettDisplay && fieldAsettDisplay !== '---'
+        ? [{ full: fieldAsettDisplay, short: resolvedField.short || '' }]
+        : [],
+      asettDesc: fieldDesc,
+      asettDescList: fieldDescList,
+      asettWithDesc: fieldDesc ? `${fieldAsettDisplay} - ${fieldDesc}` : fieldAsettDisplay,
+      rebuildable: t.disassembledReb,
+      oldRebuildable: t.disassembledReb,
+      newRebuildable: 'AU-0000',
+      oldRebuildableEntries: [{ code: t.disassembledReb, desc: fieldDesc }],
+      newRebuildableEntries: [{ code: 'AU-0000', desc: '' }],
+      oldRebuildableWithDesc: fieldDesc ? `${t.disassembledReb} - ${fieldDesc}` : t.disassembledReb,
+      newRebuildableWithDesc: 'AU-0000',
+    });
+
+    // سطر دوم: ASSET ID انبارک بخش و Rebuildable ID همان Rebuildable دمونتاژشده از صفحه اصلی
+    const whDesc =
+      t.whDescHint ||
+      resolveTransferPresetDescription(t.whCode, 'warehouse', t.whUnitHint) ||
+      (t.whUnitHint && t.whUnitHint !== '---' ? `انبارک ${t.whUnitHint}` : 'انبارک بخش');
+    const whDescList = [];
+    if (whDesc) whDescList.push(whDesc);
+    if (fieldDesc && fieldDesc !== whDesc) whDescList.push(fieldDesc);
+
+    expanded.push({
+      ...baseRow,
+      asett: t.whCode,
+      asettEntries: [{ full: t.whCode, short: t.whCode }],
+      asettDesc: whDescList.join(' | '),
+      asettDescList: whDescList,
+      asettWithDesc: whDescList.length > 0 ? `${t.whCode} - ${whDescList.join(' | ')}` : t.whCode,
+      rebuildable: t.disassembledReb,
+      oldRebuildable: '---',
+      newRebuildable: t.disassembledReb,
+      oldRebuildableEntries: [],
+      newRebuildableEntries: [{ code: t.disassembledReb, desc: fieldDesc || whDesc }],
+      oldRebuildableWithDesc: '---',
+      newRebuildableWithDesc: fieldDesc ? `${t.disassembledReb} - ${fieldDesc}` : t.disassembledReb,
+    });
+  });
+
+  return expanded;
+}
+
+function getExpandedReportRows(list) {
+  const rows = [];
+  (list || []).forEach((r) => {
+    const parts = buildExpandedReportRowsForRecord(r);
+    parts.forEach((row) => {
+      rows.push({
+        ...row,
+        index: rows.length + 1,
+      });
+    });
+  });
+  return rows;
+}
+
 function applyAdminFilters() {
   let list = window.AppState.allReports || [];
 
@@ -7285,9 +7593,9 @@ function applyAdminFilters() {
             const actResolved = resolveFullAssetInfo(a.asett || c.asset || r.asett || '', [a.rebuildable, c.oldRebuildable, c.newRebuildable]);
             const oldLookup = findAssetDescriptionByRebuildable(c.oldRebuildable || a.rebuildable || '', a.asett || r.asett || '');
             const newLookup = c.newRebuildable ? findAssetDescriptionByRebuildable(c.newRebuildable, a.asett || r.asett || '') : '';
-            return `${a.type || ''} ${a.asett || ''} ${actResolved.full || ''} ${actResolved.short || ''} ${a.rebuildable || ''} ${a.rebuildableDesc || ''} ${oldLookup} ${c.oldRebuildable || ''} ${c.oldRebuildableDesc || ''} ${c.newRebuildable || ''} ${c.newRebuildableDesc || ''} ${newLookup} ${c.referenceTool || ''} ${c.footage || ''} ${c.equipmentId || ''} ${c.deviceTag || ''} ${c.transferLabel || ''} ${c.warehouseDescription || ''}`;
+            return `${a.type || ''} ${a.asett || ''} ${actResolved.full || ''} ${actResolved.short || ''} ${a.rebuildable || ''} ${a.rebuildableDesc || ''} ${oldLookup} ${c.oldRebuildable || ''} ${c.oldRebuildableDesc || ''} ${c.newRebuildable || ''} ${c.newRebuildableDesc || ''} ${c.warehouseAssetId || ''} ${c.warehouseUnit || ''} ${newLookup} ${c.referenceTool || ''} ${c.footage || ''} ${c.equipmentId || ''} ${c.deviceTag || ''} ${c.transferLabel || ''} ${c.warehouseDescription || ''}`;
           }).join(' ').toLowerCase()
-        : `${r.activityType || ''} ${r.rebuildableDesc || ''} ${findAssetDescriptionByRebuildable(cond.oldRebuildable || r.rebuildable || '', r.asett || '')} ${cond.oldRebuildable || ''} ${cond.oldRebuildableDesc || ''} ${cond.newRebuildable || ''} ${cond.newRebuildableDesc || ''} ${cond.newRebuildable ? findAssetDescriptionByRebuildable(cond.newRebuildable, r.asett || '') : ''} ${cond.referenceTool || ''} ${cond.footage || ''} ${cond.equipmentId || ''} ${cond.deviceTag || ''} ${cond.transferLabel || ''} ${cond.warehouseDescription || ''}`.toLowerCase();
+        : `${r.activityType || ''} ${r.rebuildableDesc || ''} ${findAssetDescriptionByRebuildable(cond.oldRebuildable || r.rebuildable || '', r.asett || '')} ${cond.oldRebuildable || ''} ${cond.oldRebuildableDesc || ''} ${cond.newRebuildable || ''} ${cond.newRebuildableDesc || ''} ${cond.warehouseAssetId || ''} ${cond.warehouseUnit || ''} ${cond.newRebuildable ? findAssetDescriptionByRebuildable(cond.newRebuildable, r.asett || '') : ''} ${cond.referenceTool || ''} ${cond.footage || ''} ${cond.equipmentId || ''} ${cond.deviceTag || ''} ${cond.transferLabel || ''} ${cond.warehouseDescription || ''}`.toLowerCase();
       return notes.includes(search) || asett.includes(search) || fullAsettSearch.includes(search) || asettLookup.toLowerCase().includes(search) || rebuild.includes(search) || opName.includes(search) || colleagues.includes(search) || actDetails.includes(search);
     });
   }
@@ -7412,12 +7720,12 @@ function renderReportsTable(list) {
   if (emptyBox) emptyBox.classList.add('hidden');
   if (topScrollRow) topScrollRow.classList.remove('hidden');
 
-  list.forEach((r, idx) => {
-    const d = getReportRowData(r, idx);
+  const expandedRows = getExpandedReportRows(list);
+  expandedRows.forEach((d) => {
     const tr = document.createElement('tr');
     tr.className = 'hover:bg-slate-800/40 transition';
 
-    const safeId = escapeHtml(String(r.id));
+    const safeId = escapeHtml(String(d.id));
     let photoThumb = '<span class="text-xs text-slate-500">بدون تصویر</span>';
     if (d.photosList.length === 1) {
       photoThumb = `<img src="${d.photosList[0]}" onclick="showDetailModal('${safeId}')" class="w-10 h-10 object-cover rounded cursor-pointer border border-slate-700 hover:scale-105 transition" title="مشاهده تصویر">`;
@@ -7658,9 +7966,10 @@ function showDetailModal(id) {
         if (act.conditionalFields.equipmentId) conds += ` - شناسایی تجهیز: ${act.conditionalFields.equipmentId}`;
         if (act.conditionalFields.deviceTag) conds += ` - شماره تجهیز: ${act.conditionalFields.deviceTag}`;
         if (act.conditionalFields.referenceTool) conds += ` - مرجع: ${act.conditionalFields.referenceTool}`;
-        if (act.conditionalFields.newRebuildable) {
+        if (act.conditionalFields.newRebuildable || act.conditionalFields.warehouseAssetId) {
           if (act.conditionalFields.transferredToWarehouse) {
-            conds += ` - ${act.conditionalFields.transferLabel || 'انتقال به انبارک بخش'}: ${act.conditionalFields.newRebuildable} (${act.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
+            const whCode = act.conditionalFields.warehouseAssetId || act.conditionalFields.newRebuildable;
+            conds += ` - ${act.conditionalFields.transferLabel || 'انتقال به انبارک بخش'}: انبارک ${whCode} (${act.conditionalFields.warehouseDescription || 'انبارک قسمت'}) | وضعیت محل: AU-0000`;
           } else {
             conds += ` - Rebuildable جدید: ${act.conditionalFields.newRebuildable}`;
           }
@@ -7696,9 +8005,10 @@ function showDetailModal(id) {
       if (record.conditionalFields.footage) conditionRows += ` (متراژ: ${record.conditionalFields.footage} متر)`;
       if (record.conditionalFields.equipmentId) conditionRows += ` (تجهیز: ${record.conditionalFields.equipmentId})`;
       if (record.conditionalFields.deviceTag) conditionRows += ` (تگ: ${record.conditionalFields.deviceTag} - مرجع: ${record.conditionalFields.referenceTool})`;
-      if (record.conditionalFields.newRebuildable) {
+      if (record.conditionalFields.newRebuildable || record.conditionalFields.warehouseAssetId) {
         if (record.conditionalFields.transferredToWarehouse) {
-          conditionRows += ` (${record.conditionalFields.transferLabel || 'انتقال به انبارک بخش'}: ${record.conditionalFields.newRebuildable} - ${record.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
+          const whCode = record.conditionalFields.warehouseAssetId || record.conditionalFields.newRebuildable;
+          conditionRows += ` (${record.conditionalFields.transferLabel || 'انتقال به انبارک بخش'}: انبارک ${whCode} - ${record.conditionalFields.warehouseDescription || 'انبارک قسمت'} | وضعیت محل: AU-0000)`;
         } else {
           conditionRows += ` (Rebuildable جدید: ${record.conditionalFields.newRebuildable})`;
         }
@@ -7857,8 +8167,8 @@ function exportToExcel() {
     'موقعیت مکانی خودکار'
   ];
 
-  const dataRows = list.map((r, idx) => {
-    const d = getReportRowData(r, idx);
+  const expandedRows = getExpandedReportRows(list);
+  const dataRows = expandedRows.map((d) => {
     const photoStatus = d.photosList.length > 0 ? `${d.photosList.length} تصویر ثبت شده` : 'بدون تصویر';
     return [
       d.index,
@@ -7951,9 +8261,9 @@ function printReportsAsPDF() {
   }
 
   const jalaliNow = getFormattedJalali().fullPersian;
+  const expandedRows = getExpandedReportRows(list);
   let tableRows = '';
-  list.forEach((r, idx) => {
-    const d = getReportRowData(r, idx);
+  expandedRows.forEach((d) => {
     const photoText = d.photosList.length > 0 ? `${d.photosList.length} عکس` : '-';
     const printAsettHtml = `
       <div style="font-family:monospace; font-weight:bold;">${escapeHtml(d.asett)}</div>
@@ -8017,7 +8327,7 @@ function printReportsAsPDF() {
         </div>
         <div style="text-align:left; font-size:10px;">
           <div><strong>تاریخ تهیه گزارش:</strong> ${jalaliNow}</div>
-          <div><strong>تعداد رکوردها:</strong> ${list.length}</div>
+          <div><strong>تعداد ردیف‌های گزارش:</strong> ${expandedRows.length}</div>
         </div>
       </div>
 
@@ -11565,6 +11875,8 @@ window.clearClockFilter = clearClockFilter;
 window.confirmAnalogClockSelection = confirmAnalogClockSelection;
 window.clearTimeFilters = clearTimeFilters;
 window.getReportRowData = getReportRowData;
+window.getExpandedReportRows = getExpandedReportRows;
+window.buildExpandedReportRowsForRecord = buildExpandedReportRowsForRecord;
 
 // مدیریت صفحه درباره سامانه و شناسنامه نرم‌افزار
 if (typeof openAboutSystemPage !== 'undefined') {

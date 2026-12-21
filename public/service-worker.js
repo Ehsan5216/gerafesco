@@ -4,7 +4,7 @@
  */
 
 // نسخه سراسری پروژه - با تغییر این متغیر، اپلیکیشن‌های نصب‌شده قدیمی نسخه جدید را شناسایی و ارتقا می‌دهند
-var APP_VERSION = '3.3.15';
+var APP_VERSION = '3.3.16';
 var CACHE_NAME = `automation-graph-pwa-v${APP_VERSION}`;
 var CORE_ASSETS = [
   '/',
