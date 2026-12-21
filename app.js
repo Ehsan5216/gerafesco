@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.12';
+var APP_VERSION = '3.3.15';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -998,12 +998,250 @@ function getOperatorServiceUnitLabel() {
   return String(op.serviceUnit || op.unit || '').trim();
 }
 
-function getWarehouseAssetIdForUnit(unitName) {
+function normalizeEntityKey(str) {
+  if (!str) return '';
+  return String(str)
+    .trim()
+    .toLowerCase()
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\u064B-\u065F]/g, '')
+    .replace(/[آأإ]/g, 'ا')
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/ة/g, 'ه')
+    .replace(/۰/g, '0').replace(/۱/g, '1').replace(/۲/g, '2').replace(/۳/g, '3').replace(/۴/g, '4')
+    .replace(/۵/g, '5').replace(/۶/g, '6').replace(/۷/g, '7').replace(/۸/g, '8').replace(/۹/g, '9')
+    .replace(/[\s\-_/\\,،.]+/g, ' ')
+    .trim();
+}
+
+function compactEntityKey(str) {
+  return normalizeEntityKey(str).replace(/\s+/g, '');
+}
+
+const UNIT_NAME_ALIASES = {
+  'شبکهارتباطات': 'شبکهمخابرات',
+  'اتوماسیونکارگاههایانرژی': 'اتوماسیونانرژی',
+  'اتوماسیونککوموادشیمیایی': 'اتوماسیونککسازی',
+  'تعمیرگاهمخابراتودیسپاچری': 'تعمیرگاهمخابرات',
+  'سیستمهایصوتیوتصویری': 'صوتیوتصویری',
+  'سیستماسکادا': 'اسکادا',
+  'سیستمتوزین': 'توزین',
+  'ازمایشگاهابزاردقیق': 'ابزاردقیق',
+  'ازمایشگاهالکترونیکوکامپیوتر': 'ازمایشگاهالکترونیکوکامپیوتر',
+};
+
+function findUnitObjByName(unitName) {
   const target = String(unitName || '').trim();
-  if (!target) return '';
+  if (!target) return null;
   const units = getStoredUnits();
-  const found = units.find((u) => String(u.name || '').trim() === target);
-  return found ? String(found.warehouseAssetId || '').trim() : '';
+  const stripUnitPrefix = (s) => compactEntityKey(s).replace(/^واحد/, '');
+  const targetCompactRaw = stripUnitPrefix(target);
+  const targetCompact = UNIT_NAME_ALIASES[targetCompactRaw] || targetCompactRaw;
+
+  const matchInList = (list) => {
+    if (!Array.isArray(list)) return null;
+    // ۱. جستجوی دقیق با نام واحد
+    let found = list.find((u) => String(u.name || '').trim() === target);
+    if (found) return found;
+    // ۲. جستجوی نرمال‌سازی‌شده بدون پیشوند «واحد» و با نگاشت نام‌های معادل
+    if (targetCompact) {
+      found = list.find((u) => {
+        const uCompact = stripUnitPrefix(u.name);
+        return uCompact === targetCompact || uCompact === targetCompactRaw;
+      });
+      if (found) return found;
+      // ۳. جستجوی زیررشته‌ای ایمن
+      found = list.find((u) => {
+        const uCompact = stripUnitPrefix(u.name);
+        return uCompact.length >= 4 && targetCompact.length >= 4 &&
+          (uCompact.includes(targetCompact) || targetCompact.includes(uCompact));
+      });
+    }
+    return found || null;
+  };
+
+  return matchInList(units) || matchInList(DEFAULT_UNITS);
+}
+
+function getWarehouseAssetIdForUnit(unitName) {
+  const found = findUnitObjByName(unitName);
+  return found && found.warehouseAssetId ? String(found.warehouseAssetId).trim() : '';
+}
+
+function canonicalSupervisionName(rawSup, rawJobTitle) {
+  const storedSups = typeof getStoredSupervisions === 'function' ? getStoredSupervisions() : DEFAULT_SUPERVISIONS;
+  const stripSup = (s) => compactEntityKey(s).replace(/^سرپرستی/, '');
+  const supCompact = stripSup(rawSup);
+  const jobCompact = compactEntityKey(rawJobTitle);
+
+  if (supCompact) {
+    const direct = storedSups.find((s) => stripSup(s) === supCompact);
+    if (direct) return direct;
+  }
+
+  const combined = `${supCompact} ${jobCompact}`;
+  if (combined.includes('خدماتفنی')) {
+    const m = storedSups.find((s) => stripSup(s).includes('خدماتفنی'));
+    if (m) return m;
+  }
+  if (
+    (combined.includes('مخابرات') || combined.includes('ارتباطات')) &&
+    !supCompact.includes('مدیریتاتوماسیونوارتباطات')
+  ) {
+    const m = storedSups.find((s) => stripSup(s).includes('مخابرات'));
+    if (m) return m;
+  }
+  if (combined.includes('کارگاه')) {
+    const m = storedSups.find((s) => stripSup(s).includes('کارگاه'));
+    if (m) return m;
+  }
+  if (supCompact) {
+    const partial = storedSups.find((s) => {
+      const sc = stripSup(s);
+      return sc.length >= 4 && (sc.includes(supCompact) || supCompact.includes(sc));
+    });
+    if (partial) return partial;
+  }
+  return String(rawSup || '').trim();
+}
+
+function doSupervisionsMatch(supA, supB) {
+  const isGlobalVal = (v) => {
+    const k = compactEntityKey(v);
+    return !k || k === 'همه' || k === 'همهسرپرستیها' || k === 'کلسرپرستیها';
+  };
+  if (isGlobalVal(supA) || isGlobalVal(supB)) return false;
+  const canonA = canonicalSupervisionName(supA, '');
+  const canonB = canonicalSupervisionName(supB, '');
+  const keyA = compactEntityKey(canonA).replace(/^سرپرستی/, '');
+  const keyB = compactEntityKey(canonB).replace(/^سرپرستی/, '');
+  if (!keyA || !keyB) return false;
+  return keyA === keyB;
+}
+
+function getWarehouseTransferAccessScope() {
+  const st = getCloudState();
+  let adminUser = null;
+  if (st && st.adminSignedIn && st.adminProfile) {
+    adminUser = st.adminProfile;
+  } else if (window.AppState && window.AppState.currentUser && typeof checkAdminAuthSession === 'function' && checkAdminAuthSession()) {
+    adminUser = window.AppState.currentUser;
+  }
+
+  const allUnits = getStoredUnits();
+
+  if (adminUser) {
+    const isSuper = typeof isMasterAdmin === 'function' && isMasterAdmin(adminUser);
+    const adminSup = String(adminUser.supervision || '').trim();
+    const adminUnit = String(adminUser.unit || '').trim();
+    const supKey = compactEntityKey(adminSup);
+    const unitKey = compactEntityKey(adminUnit);
+    const isGlobalSup = isSuper || !supKey || supKey === 'همه' || supKey === 'همهسرپرستیها' || supKey === 'کلسرپرستیها';
+    const isGlobalUnit = isSuper || !unitKey || unitKey === 'همه' || unitKey === 'همهواحدها' || unitKey === 'کلواحدها' || unitKey === 'همهواحدهایسرپرستی';
+
+    if (isGlobalSup && isGlobalUnit) {
+      return {
+        mode: 'all',
+        roleLabel: 'مدیر اتوماسیون / ادمین نرم‌افزار',
+        supervision: '',
+        unit: '',
+        units: allUnits,
+      };
+    }
+
+    if (!isGlobalSup && isGlobalUnit) {
+      const canonSup = canonicalSupervisionName(adminSup, '');
+      const scopedUnits = allUnits.filter((u) => doSupervisionsMatch(u.supervision, canonSup));
+      return {
+        mode: 'supervision',
+        roleLabel: `سرپرست ${canonSup || adminSup}`,
+        supervision: canonSup || adminSup,
+        unit: '',
+        units: scopedUnits,
+      };
+    }
+
+    if (!isGlobalUnit) {
+      const matchedUnit = findUnitObjByName(adminUnit);
+      return {
+        mode: 'unit',
+        roleLabel: 'پرسنل واحد',
+        supervision: adminSup,
+        unit: matchedUnit ? matchedUnit.name : adminUnit,
+        units: matchedUnit ? [matchedUnit] : [],
+      };
+    }
+  }
+
+  const op = window.AppState && window.AppState.operator ? window.AppState.operator : null;
+  if (!op || !(op.personnelId || op.code || op.name)) {
+    return {
+      mode: 'missing_operator',
+      roleLabel: '',
+      supervision: '',
+      unit: '',
+      units: [],
+    };
+  }
+
+  const pidNormalized = toEnglishDigits(String(op.personnelId || op.code || '')).replace(/\D/g, '').replace(/^0+/, '');
+  const jobCompact = compactEntityKey(op.jobTitle || op.role || '');
+  const opSup = String(op.supervision || '').trim();
+  const opUnit = String(op.serviceUnit || op.unit || '').trim();
+
+  // ۱. مدیر اتوماسیون و ادمین نرم‌افزار
+  if (
+    pidNormalized === '417734' ||
+    pidNormalized === '417737' ||
+    pidNormalized === '452891' ||
+    jobCompact.includes('مدیراتوماسیون') ||
+    jobCompact.includes('معاونمدیراتوماسیون') ||
+    jobCompact.includes('مدیرنرمافزار') ||
+    jobCompact === 'ادمین' ||
+    jobCompact.includes('ادمیننرمافزار')
+  ) {
+    return {
+      mode: 'all',
+      roleLabel: 'مدیر اتوماسیون / ادمین نرم‌افزار',
+      supervision: '',
+      unit: '',
+      units: allUnits,
+    };
+  }
+
+  // ۲. سرپرستان هر بخش (فقط دسترسی به انبارک واحدهای زیرمجموعه سرپرستی خود)
+  if (jobCompact.includes('سرپرست')) {
+    const canonSup = canonicalSupervisionName(opSup, op.jobTitle || op.role || '');
+    const scopedUnits = allUnits.filter((u) => doSupervisionsMatch(u.supervision, canonSup));
+    return {
+      mode: 'supervision',
+      roleLabel: `سرپرست ${canonSup || opSup}`,
+      supervision: canonSup || opSup,
+      unit: opUnit,
+      units: scopedUnits,
+    };
+  }
+
+  // ۳. پرسنل عادی (فقط انبارک واحد خدمتی خود)
+  if (!opUnit) {
+    return {
+      mode: 'missing_unit',
+      roleLabel: 'پرسنل عادی',
+      supervision: opSup,
+      unit: '',
+      units: [],
+    };
+  }
+
+  const matchedUnit = findUnitObjByName(opUnit);
+  return {
+    mode: 'unit',
+    roleLabel: 'پرسنل واحد',
+    supervision: opSup,
+    unit: matchedUnit ? matchedUnit.name : opUnit,
+    units: matchedUnit ? [matchedUnit] : [],
+  };
 }
 
 function getWarehouseDescriptionForOperator() {
@@ -1014,21 +1252,8 @@ function getWarehouseDescriptionForOperator() {
 const DISASSEMBLY_TRANSFER_PRESETS = {
   warehouse: {
     type: 'warehouse',
-    code: 'AU-00000',
-    label: 'انتقال به انبار',
+    label: 'انتقال به انبارک بخش',
     getDescription: () => getWarehouseDescriptionForOperator(),
-  },
-  electronics_lab: {
-    type: 'electronics_lab',
-    code: 'AU-0000100',
-    label: 'انتقال به آزمایشگاه الکترونیک',
-    getDescription: () => 'آزمایشگاه الکترونیک',
-  },
-  repair_shop: {
-    type: 'repair_shop',
-    code: 'AU-0000200',
-    label: 'انتقال به تعمیرگاه',
-    getDescription: () => 'تعمیرگاه',
   },
 };
 
@@ -1068,6 +1293,165 @@ function handleNewRebuildableInput() {
   }
 }
 
+function activateWarehousePresetForUnit(unitObj, fallbackUnitName = '') {
+  const preset = DISASSEMBLY_TRANSFER_PRESETS.warehouse;
+  const resolvedUnitName = (unitObj && unitObj.name) ? String(unitObj.name).trim() : String(fallbackUnitName || '').trim();
+  let warehouseAssetId = (unitObj && unitObj.warehouseAssetId)
+    ? String(unitObj.warehouseAssetId).trim()
+    : getWarehouseAssetIdForUnit(resolvedUnitName);
+
+  if (!warehouseAssetId) {
+    if (typeof showToast === 'function') {
+      showToast(`⚠️ برای واحد «${resolvedUnitName || 'نامشخص'}» هنوز Asset ID انبارک در پنل مدیران ثبت نشده است.`, 'warning');
+    }
+    return false;
+  }
+
+  const description = resolvedUnitName ? `انبارک ${resolvedUnitName}` : 'انبارک قسمت';
+  const code = warehouseAssetId;
+
+  const newRebInput = document.getElementById('newRebuildableInput');
+  if (newRebInput) {
+    newRebInput.value = code;
+  }
+  window._warehouseTransferActive = true;
+  window._activeTransferPreset = {
+    type: preset.type,
+    code,
+    label: preset.label,
+    description,
+    warehouseAssetId: code,
+    warehouseUnit: resolvedUnitName,
+    warehouseSupervision: unitObj && unitObj.supervision ? String(unitObj.supervision).trim() : '',
+  };
+
+  const notice = document.getElementById('warehouseTransferNotice');
+  const noticeText = document.getElementById('warehouseTransferNoticeText');
+  if (noticeText) {
+    noticeText.textContent = `${preset.label} فعال شد: ${code} (${resolvedUnitName}) | توضیحات پس از ثبت: «${description}»`;
+  }
+  if (notice) notice.classList.remove('hidden');
+  if (typeof showToast === 'function') {
+    showToast(`${preset.label}: Asset ID انبارک «${code}» برای ${resolvedUnitName} تنظیم شد.`, 'info');
+  }
+  return true;
+}
+
+window._warehousePickerScope = null;
+
+function renderWarehousePickerList(searchTerm = '') {
+  const container = document.getElementById('warehousePickerListContainer');
+  if (!container) return;
+  const scope = window._warehousePickerScope;
+  const scopedUnits = scope && Array.isArray(scope.units) ? scope.units : [];
+  const q = normalizeEntityKey(searchTerm);
+
+  const filtered = scopedUnits.filter((u) => {
+    if (!q) return true;
+    const hay = normalizeEntityKey(`${u.name || ''} ${u.supervision || ''} ${u.warehouseAssetId || ''}`);
+    return hay.includes(q);
+  });
+
+  if (scopedUnits.length === 0) {
+    container.innerHTML = `
+      <div class="p-4 rounded-xl bg-slate-950/70 border border-dashed border-slate-700 text-center space-y-1.5">
+        <p class="text-xs font-bold text-amber-300">هیچ انبارکی در حوزه دسترسی شما تعریف نشده است</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          ${scope && scope.mode === 'supervision'
+            ? `برای سرپرستی «${escapeHtml(scope.supervision)}» هیچ واحد و Asset ID انبارکی در سامانه ثبت نشده است.`
+            : 'لطفاً در پنل مدیران (تعریف سرپرستی‌ها و واحدها) برای واحدها Asset ID انبارک ثبت نمایید.'}
+        </p>
+      </div>
+    `;
+    return;
+  }
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 text-center text-xs text-slate-400">
+        انبارکی مطابق با جستجوی «${escapeHtml(searchTerm)}» در محدوده مجاز شما یافت نشد.
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = filtered.map((u) => {
+    const unitName = String(u.name || '').trim();
+    const supName = String(u.supervision || '').trim() || 'سایر';
+    const whId = String(u.warehouseAssetId || '').trim();
+    const activeCode = window._activeTransferPreset ? String(window._activeTransferPreset.code || '').trim() : '';
+    const isSelected = whId && activeCode && whId.toUpperCase() === activeCode.toUpperCase();
+
+    return `
+      <button type="button" onclick="selectWarehouseFromPicker(decodeURIComponent('${encodeURIComponent(unitName)}'))" class="warehouse-picker-item w-full text-right p-3 rounded-xl border ${isSelected ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/50' : 'border-slate-700/80 bg-slate-950/75 hover:border-amber-500/60 hover:bg-slate-800/70'} transition flex items-center justify-between gap-3 cursor-pointer">
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="text-xs sm:text-sm font-extrabold text-slate-100 truncate">${escapeHtml(unitName)}</div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="warehouse-picker-sup-badge text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700 font-medium">${escapeHtml(supName)}</span>
+          </div>
+        </div>
+        <div class="shrink-0 flex flex-col items-end gap-1">
+          ${whId
+            ? `<span class="warehouse-picker-code-badge font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40" dir="ltr">${escapeHtml(whId)}</span>`
+            : `<span class="text-[10px] font-bold px-2 py-1 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/30">تعیین نشده</span>`}
+        </div>
+      </button>
+    `;
+  }).join('');
+}
+
+function filterWarehousePickerList() {
+  const inp = document.getElementById('warehousePickerSearchInput');
+  renderWarehousePickerList(inp ? inp.value : '');
+}
+
+function openWarehousePickerModal(scope) {
+  window._warehousePickerScope = scope;
+  const subtitleEl = document.getElementById('warehousePickerScopeSubtitle');
+  if (subtitleEl) {
+    if (scope.mode === 'all') {
+      subtitleEl.textContent = `${scope.roleLabel}: دسترسی کامل به لیست انبارک‌های تمامی واحدها (${scope.units.length} واحد)`;
+    } else if (scope.mode === 'supervision') {
+      subtitleEl.textContent = `${scope.roleLabel}: فقط انبارک‌های زیرمجموعه «${scope.supervision}» (${scope.units.length} واحد)`;
+    }
+  }
+  const searchInp = document.getElementById('warehousePickerSearchInput');
+  if (searchInp) searchInp.value = '';
+  renderWarehousePickerList('');
+  if (typeof openModal === 'function') {
+    openModal('warehousePickerModal');
+  }
+  setTimeout(() => {
+    if (searchInp) searchInp.focus();
+  }, 80);
+}
+
+function selectWarehouseFromPicker(unitName) {
+  const scope = getWarehouseTransferAccessScope();
+  if (scope.mode !== 'all' && scope.mode !== 'supervision') {
+    if (typeof showToast === 'function') {
+      showToast('دسترسی انتخاب انبارک برای شما فعال نیست.', 'error');
+    }
+    closeModal('warehousePickerModal');
+    return;
+  }
+
+  // کنترل قطعی دسترسی: سرپرست فقط می‌تواند از بین واحدهای زیرمجموعه خود انتخاب کند
+  const targetNorm = compactEntityKey(unitName);
+  const allowedUnit = scope.units.find((u) => compactEntityKey(u.name) === targetNorm);
+  if (!allowedUnit) {
+    if (typeof showToast === 'function') {
+      showToast('⛔ دسترسی غیرمجاز: شما مجاز به انتخاب انبارک سایر سرپرستی‌ها نیستید.', 'error');
+    }
+    return;
+  }
+
+  const ok = activateWarehousePresetForUnit(allowedUnit, allowedUnit.name);
+  if (ok && typeof closeModal === 'function') {
+    closeModal('warehousePickerModal');
+  }
+}
+
 function applyTransferPreset(presetKey) {
   const select = document.getElementById('activityTypeSelect');
   const actVal = select ? select.value : '';
@@ -1077,33 +1461,27 @@ function applyTransferPreset(presetKey) {
   const preset = DISASSEMBLY_TRANSFER_PRESETS[presetKey];
   if (!preset) return;
 
-  const description = preset.getDescription();
-  const warehouseAssetId = presetKey === 'warehouse'
-    ? getWarehouseAssetIdForUnit(getOperatorServiceUnitLabel())
-    : '';
-  const newRebInput = document.getElementById('newRebuildableInput');
-  if (newRebInput) {
-    newRebInput.value = preset.code;
-  }
-  window._warehouseTransferActive = true;
-  window._activeTransferPreset = {
-    type: preset.type,
-    code: preset.code,
-    label: preset.label,
-    description,
-    warehouseAssetId,
-  };
+  const scope = getWarehouseTransferAccessScope();
 
-  const notice = document.getElementById('warehouseTransferNotice');
-  const noticeText = document.getElementById('warehouseTransferNoticeText');
-  if (noticeText) {
-    const assetHint = warehouseAssetId ? ` | Asset ID انبارک: ${warehouseAssetId}` : '';
-    noticeText.textContent = `${preset.label} فعال شد: ${preset.code} | توضیحات پس از ثبت: «${description}»${assetHint}`;
+  if (scope.mode === 'missing_operator' || scope.mode === 'missing_unit') {
+    if (typeof showToast === 'function') {
+      showToast('⚠️ لطفاً ابتدا در بخش پرسنل، مشخصات و واحد خدمتی مجری را ثبت فرمایید تا انبارک مربوطه تعیین گردد.', 'warning');
+    }
+    if (typeof openModal === 'function') {
+      openModal('personnelModal');
+    }
+    return;
   }
-  if (notice) notice.classList.remove('hidden');
-  if (typeof showToast === 'function') {
-    showToast(`${preset.label}: مقدار ${preset.code} و توضیحات «${description}» آماده ثبت شد.`, 'info');
+
+  // مدیر اتوماسیون، ادمین نرم‌افزار و سرپرستان: باز شدن لیست انبارک‌های مجاز
+  if (scope.mode === 'all' || scope.mode === 'supervision') {
+    openWarehousePickerModal(scope);
+    return;
   }
+
+  // پرسنل عادی: ثبت خودکار انبارک واحد خدمتی خودشان
+  const unitObj = scope.units && scope.units.length > 0 ? scope.units[0] : findUnitObjByName(scope.unit);
+  activateWarehousePresetForUnit(unitObj, scope.unit || getOperatorServiceUnitLabel());
 }
 
 function applyTransferToWarehouse() {
@@ -1367,6 +1745,8 @@ function addSelectedActivity() {
         conditionalFields.transferType = activePreset.type;
         conditionalFields.transferLabel = activePreset.label;
         conditionalFields.warehouseDescription = activePreset.description;
+        if (activePreset.warehouseUnit) conditionalFields.warehouseUnit = activePreset.warehouseUnit;
+        if (activePreset.warehouseSupervision) conditionalFields.warehouseSupervision = activePreset.warehouseSupervision;
       } else {
         const matchedNewDesc = findAssetDescriptionByRebuildable(newRebVal, assetFromOpt || asettInputVal);
         if (matchedNewDesc) {
@@ -1574,7 +1954,7 @@ function renderAddedActivitiesList() {
       if (act.conditionalFields.newRebuildable) {
         if (act.conditionalFields.transferredToWarehouse) {
           const whDesc = act.conditionalFields.warehouseDescription || 'انبارک قسمت';
-          const trLabel = act.conditionalFields.transferLabel || 'انتقال به انبار';
+          const trLabel = act.conditionalFields.transferLabel || 'انتقال به انبارک بخش';
           detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-500/60 text-[11px] font-bold text-amber-200 max-w-full break-words whitespace-normal">${escapeHtml(trLabel)} → <span class="font-mono">${escapeHtml(act.conditionalFields.newRebuildable)}</span> (${escapeHtml(whDesc)})</span>`;
         } else {
           detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/60 text-[11px] font-bold text-emerald-300 font-mono">Rebuildable جدید: ${escapeHtml(act.conditionalFields.newRebuildable)}</span>`;
@@ -4335,7 +4715,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.12 called');
+  console.log('resetGraphForm v3.3.15 called');
   
   const safeSet = (id, val) => {
     try {
@@ -6559,7 +6939,12 @@ function resolveTransferPresetDescription(code, transferType, unitName) {
   const upper = String(code || '').trim().toUpperCase();
   if (transferType === 'electronics_lab' || upper === 'AU-0000100') return 'آزمایشگاه الکترونیک';
   if (transferType === 'repair_shop' || upper === 'AU-0000200') return 'تعمیرگاه';
-  if (transferType === 'warehouse' || upper === 'AU-00000') {
+  const units = typeof getStoredUnits === 'function' ? getStoredUnits() : [];
+  const matchedUnit = units.find((u) => String(u.warehouseAssetId || '').trim().toUpperCase() === upper);
+  if (matchedUnit) {
+    return `انبارک ${matchedUnit.name}`;
+  }
+  if (transferType === 'warehouse' || upper === 'AU-00000' || upper.startsWith('WH-')) {
     const cleanUnit = unitName && unitName !== '---' ? String(unitName).trim() : '';
     return cleanUnit ? `انبارک ${cleanUnit}` : 'انبارک قسمت';
   }
@@ -6645,7 +7030,7 @@ function getReportRowData(r, idx) {
       setRebEntry(newRebMap, c.newRebuildable, newDesc);
     }
     if (c.transferredToWarehouse || c.transferLabel || c.warehouseDescription) {
-      const trLabel = c.transferLabel || 'انتقال به انبار';
+      const trLabel = c.transferLabel || 'انتقال به انبارک بخش';
       const whDesc = c.warehouseDescription || '';
       const combined = whDesc && whDesc !== trLabel ? `${trLabel} (${whDesc})` : trLabel;
       pushUnique(transferValues, combined);
@@ -6700,7 +7085,7 @@ function getReportRowData(r, idx) {
         setRebEntry(newRebMap, rep.newRebuildable, newRepDesc);
       }
       if (rep.transferredToWarehouse || rep.transferLabel || rep.warehouseDescription) {
-        const trLabel = rep.transferLabel || 'انتقال به انبار';
+        const trLabel = rep.transferLabel || 'انتقال به انبارک بخش';
         const whDesc = rep.warehouseDescription || '';
         const combined = whDesc && whDesc !== trLabel ? `${trLabel} (${whDesc})` : trLabel;
         pushUnique(transferValues, combined);
@@ -7275,7 +7660,7 @@ function showDetailModal(id) {
         if (act.conditionalFields.referenceTool) conds += ` - مرجع: ${act.conditionalFields.referenceTool}`;
         if (act.conditionalFields.newRebuildable) {
           if (act.conditionalFields.transferredToWarehouse) {
-            conds += ` - ${act.conditionalFields.transferLabel || 'انتقال به انبار'}: ${act.conditionalFields.newRebuildable} (${act.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
+            conds += ` - ${act.conditionalFields.transferLabel || 'انتقال به انبارک بخش'}: ${act.conditionalFields.newRebuildable} (${act.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
           } else {
             conds += ` - Rebuildable جدید: ${act.conditionalFields.newRebuildable}`;
           }
@@ -7313,7 +7698,7 @@ function showDetailModal(id) {
       if (record.conditionalFields.deviceTag) conditionRows += ` (تگ: ${record.conditionalFields.deviceTag} - مرجع: ${record.conditionalFields.referenceTool})`;
       if (record.conditionalFields.newRebuildable) {
         if (record.conditionalFields.transferredToWarehouse) {
-          conditionRows += ` (${record.conditionalFields.transferLabel || 'انتقال به انبار'}: ${record.conditionalFields.newRebuildable} - ${record.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
+          conditionRows += ` (${record.conditionalFields.transferLabel || 'انتقال به انبارک بخش'}: ${record.conditionalFields.newRebuildable} - ${record.conditionalFields.warehouseDescription || 'انبارک قسمت'})`;
         } else {
           conditionRows += ` (Rebuildable جدید: ${record.conditionalFields.newRebuildable})`;
         }
@@ -8474,27 +8859,27 @@ var DEFAULT_SUPERVISIONS = [
 
 var DEFAULT_UNITS = [
   // سرپرستی مخابرات
-  { name: 'واحد اعلام حریق', supervision: 'سرپرستی مخابرات' },
-  { name: 'واحد صوتی و تصویری', supervision: 'سرپرستی مخابرات' },
-  { name: 'واحد شبکه مخابرات', supervision: 'سرپرستی مخابرات' },
-  { name: 'واحد اسکادا', supervision: 'سرپرستی مخابرات' },
-  { name: 'واحد تعمیرگاه مخابرات', supervision: 'سرپرستی مخابرات' },
-  { name: 'واحد مراکز تلفن', supervision: 'سرپرستی مخابرات' },
+  { name: 'واحد اعلام حریق', supervision: 'سرپرستی مخابرات', warehouseAssetId: 'WH-FIRE-01' },
+  { name: 'واحد صوتی و تصویری', supervision: 'سرپرستی مخابرات', warehouseAssetId: 'WH-AV-01' },
+  { name: 'واحد شبکه مخابرات', supervision: 'سرپرستی مخابرات', warehouseAssetId: 'WH-NET-01' },
+  { name: 'واحد اسکادا', supervision: 'سرپرستی مخابرات', warehouseAssetId: 'WH-SCADA-01' },
+  { name: 'واحد تعمیرگاه مخابرات', supervision: 'سرپرستی مخابرات', warehouseAssetId: 'WH-TELREP-01' },
+  { name: 'واحد مراکز تلفن', supervision: 'سرپرستی مخابرات', warehouseAssetId: 'WH-TEL-01' },
 
   // سرپرستی خدمات فنی
-  { name: 'واحد توزین', supervision: 'سرپرستی خدمات فنی' },
-  { name: 'واحد کارگاه مکانیک', supervision: 'سرپرستی خدمات فنی' },
-  { name: 'واحد ابزار دقیق', supervision: 'سرپرستی خدمات فنی' },
-  { name: 'واحد ازمایشگاه الکترونیک و کامپیوتر', supervision: 'سرپرستی خدمات فنی' },
+  { name: 'واحد توزین', supervision: 'سرپرستی خدمات فنی', warehouseAssetId: 'WH-SCALE-01' },
+  { name: 'واحد کارگاه مکانیک', supervision: 'سرپرستی خدمات فنی', warehouseAssetId: 'WH-MECH-01' },
+  { name: 'واحد ابزار دقیق', supervision: 'سرپرستی خدمات فنی', warehouseAssetId: 'WH-INST-01' },
+  { name: 'واحد ازمایشگاه الکترونیک و کامپیوتر', supervision: 'سرپرستی خدمات فنی', warehouseAssetId: 'WH-LAB-01' },
 
   // سرپرستی اتوماسیون کارگاه ها
-  { name: 'اتوماسیون نورد', supervision: 'سرپرستی اتوماسیون کارگاه ها' },
-  { name: 'اتوماسیون کک سازی', supervision: 'سرپرستی اتوماسیون کارگاه ها' },
-  { name: 'اتوماسیون فولادسازی', supervision: 'سرپرستی اتوماسیون کارگاه ها' },
-  { name: 'اتوماسیون آگلومراسیون', supervision: 'سرپرستی اتوماسیون کارگاه ها' },
-  { name: 'اتوماسیون نیروگاهها', supervision: 'سرپرستی اتوماسیون کارگاه ها' },
-  { name: 'اتوماسیون انرژی', supervision: 'سرپرستی اتوماسیون کارگاه ها' },
-  { name: 'اتوماسیون آبرسانی', supervision: 'سرپرستی اتوماسیون کارگاه ها' }
+  { name: 'اتوماسیون نورد', supervision: 'سرپرستی اتوماسیون کارگاه ها', warehouseAssetId: 'WH-ROLL-01' },
+  { name: 'اتوماسیون کک سازی', supervision: 'سرپرستی اتوماسیون کارگاه ها', warehouseAssetId: 'WH-COKE-01' },
+  { name: 'اتوماسیون فولادسازی', supervision: 'سرپرستی اتوماسیون کارگاه ها', warehouseAssetId: 'WH-STEEL-01' },
+  { name: 'اتوماسیون آگلومراسیون', supervision: 'سرپرستی اتوماسیون کارگاه ها', warehouseAssetId: 'WH-AGGLO-01' },
+  { name: 'اتوماسیون نیروگاهها', supervision: 'سرپرستی اتوماسیون کارگاه ها', warehouseAssetId: 'WH-POWER-01' },
+  { name: 'اتوماسیون انرژی', supervision: 'سرپرستی اتوماسیون کارگاه ها', warehouseAssetId: 'WH-ENRG-01' },
+  { name: 'اتوماسیون آبرسانی', supervision: 'سرپرستی اتوماسیون کارگاه ها', warehouseAssetId: 'WH-WATER-01' }
 ];
 
 function getStoredSupervisions() {
@@ -8530,18 +8915,27 @@ function getStoredUnits() {
     const c = getCloudDB();
     const org = c && typeof c.getOrgStructure === 'function' ? c.getOrgStructure() : null;
     if (org && Array.isArray(org.units) && org.units.length > 0) {
-      return org.units.map((u) => (typeof u === 'string'
-        ? { name: u, supervision: '', warehouseAssetId: '' }
-        : {
-            name: String(u?.name || '').trim(),
-            supervision: String(u?.supervision || '').trim(),
-            warehouseAssetId: String(u?.warehouseAssetId || '').trim(),
-          }));
+      return org.units.map((u) => {
+        const uName = typeof u === 'string' ? u : String(u?.name || '').trim();
+        const uSuper = typeof u === 'string' ? '' : String(u?.supervision || '').trim();
+        let uWarehouse = typeof u === 'string' ? '' : String(u?.warehouseAssetId || '').trim();
+        if (!uWarehouse) {
+          const defMatch = DEFAULT_UNITS.find((d) => d.name === uName);
+          if (defMatch && defMatch.warehouseAssetId) {
+            uWarehouse = defMatch.warehouseAssetId;
+          }
+        }
+        return {
+          name: uName,
+          supervision: uSuper,
+          warehouseAssetId: uWarehouse,
+        };
+      });
     }
   } catch (e) {
     console.error('Error reading cloud units', e);
   }
-  return DEFAULT_UNITS.map((u) => ({ warehouseAssetId: '', ...u }));
+  return DEFAULT_UNITS.map((u) => ({ ...u }));
 }
 
 async function saveStoredUnits(list) {
@@ -11088,6 +11482,10 @@ window.handleEditUnit = handleEditUnit;
 window.openEditUnitModal = openEditUnitModal;
 window.handleEditUnitSubmit = handleEditUnitSubmit;
 window.getWarehouseAssetIdForUnit = getWarehouseAssetIdForUnit;
+window.getWarehouseTransferAccessScope = getWarehouseTransferAccessScope;
+window.filterWarehousePickerList = filterWarehousePickerList;
+window.selectWarehouseFromPicker = selectWarehouseFromPicker;
+window.openWarehousePickerModal = openWarehousePickerModal;
 window.showAdminTab = showAdminTab;
 window.renderPersonnelTable = renderPersonnelTable;
 window.toggleAddPersonnelForm = toggleAddPersonnelForm;

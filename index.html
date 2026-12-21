@@ -699,15 +699,29 @@
       border-color: #f59e0b !important;
       color: #78350f !important;
     }
-    html:not(.dark) #transferToWarehouseBtn,
-    html:not(.dark) #transferToLabBtn,
-    html:not(.dark) #transferToRepairShopBtn {
-      color: #ffffff !important;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
-    }
     html:not(.dark) #transferToWarehouseBtn {
       color: #090d16 !important;
       text-shadow: none !important;
+    }
+    html:not(.dark) #warehousePickerModal .warehouse-picker-item {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+    }
+    html:not(.dark) #warehousePickerModal .warehouse-picker-item:hover {
+      border-color: #f59e0b !important;
+      background: #fffbeb !important;
+    }
+    html:not(.dark) #warehousePickerModal .warehouse-picker-sup-badge {
+      background: #e2e8f0 !important;
+      color: #334155 !important;
+      border-color: #cbd5e1 !important;
+    }
+    html:not(.dark) #warehousePickerModal .warehouse-picker-code-badge {
+      background: #fef3c7 !important;
+      color: #92400e !important;
+      border-color: #f59e0b !important;
     }
     html:not(.dark) #scanCameraLabel {
       color: #ef4444 !important;
@@ -1238,7 +1252,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.12</span>
+              <span id="appHeaderVersionBadge">v3.3.15</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -1605,18 +1619,10 @@
                   <span class="text-[11px] font-bold hidden sm:inline">اسکن</span>
                 </button>
               </div>
-              <div id="disassemblyTransferButtons" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <button type="button" id="transferToWarehouseBtn" onclick="applyTransferToWarehouse()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-[11px] sm:text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+              <div id="disassemblyTransferButtons" class="hidden flex items-center">
+                <button type="button" id="transferToWarehouseBtn" onclick="applyTransferToWarehouse()" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
                   <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                  <span>انتقال به انبار</span>
-                </button>
-                <button type="button" id="transferToLabBtn" onclick="applyTransferToElectronicsLab()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 active:scale-95 text-white font-black text-[11px] sm:text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
-                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg>
-                  <span>انتقال به آزمایشگاه الکترونیک</span>
-                </button>
-                <button type="button" id="transferToRepairShopBtn" onclick="applyTransferToRepairShop()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 active:scale-95 text-white font-black text-[11px] sm:text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
-                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
-                  <span>انتقال به تعمیرگاه</span>
+                  <span>انتقال به انبارک بخش</span>
                 </button>
               </div>
             </div>
@@ -3810,7 +3816,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">نگارش پروژه:</span>
-            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.12</span>
+            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.15</span>
           </div>
           <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition cursor-pointer shadow">
             <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -3880,6 +3886,40 @@
         </button>
         <button type="button" id="pwaExitConfirmBtn" onclick="confirmPwaExit()" class="py-2.5 px-3 bg-red-600 hover:bg-red-500 active:scale-95 text-white border border-red-500 rounded-xl text-xs sm:text-sm font-extrabold shadow-lg shadow-red-900/30 transition cursor-pointer">
           بله، خروج
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال انتخاب انبارک بخش (ویژه مدیر اتوماسیون، ادمین نرم‌افزار و سرپرستان بخش‌ها) -->
+  <div id="warehousePickerModal" onclick="if(event.target === this) closeModal('warehousePickerModal')" class="hidden fixed inset-0 z-[1050] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl p-5 space-y-4 my-8 text-right max-h-[88vh] flex flex-col">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-sm sm:text-base font-extrabold text-amber-300">انتخاب انبارک بخش</h3>
+            <p id="warehousePickerScopeSubtitle" class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">انبارک مورد نظر را از لیست زیر انتخاب فرمایید</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('warehousePickerModal')" class="text-slate-400 hover:text-slate-200 cursor-pointer p-1 shrink-0" title="بستن">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="relative shrink-0">
+        <input type="text" id="warehousePickerSearchInput" oninput="filterWarehousePickerList()" placeholder="جستجو بر اساس نام واحد یا Asset ID انبارک..." class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-100 outline-none">
+      </div>
+
+      <div id="warehousePickerListContainer" class="flex-1 overflow-y-auto space-y-2 pr-0.5 min-h-[140px]">
+        <!-- لیست انبارک‌ها توسط JS رندر می‌شود -->
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-slate-800 shrink-0">
+        <button type="button" onclick="closeModal('warehousePickerModal')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition cursor-pointer">
+          انصراف و بستن
         </button>
       </div>
     </div>
@@ -4075,6 +4115,6 @@
   <!-- بارگذاری اطلاعات اولیه پرسنل از فایل استخراج‌شده از اکسل -->
   <script src="personnel-data.js?v=3"></script>
   <!-- بارگذاری هسته منطق و عملیات مرکزی سیستم -->
-  <script src="app.js?v=3.3.12"></script>
+  <script src="app.js?v=3.3.15"></script>
 </body>
 </html>
