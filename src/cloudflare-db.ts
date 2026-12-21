@@ -478,9 +478,11 @@ export interface LocalAssetReplacement {
   actionType?: string;
   assetRecordId?: string;
   asset?: string;
+  rebuildable?: string;
   oldRebuildable?: string;
   oldDescription?: string;
-  newRebuildable: string;
+  newAssetId?: string;
+  newRebuildable?: string;
   transferredToWarehouse?: boolean;
   warehouseAssetId?: string;
   warehouseUnit?: string;
@@ -512,106 +514,125 @@ export function applyLocalAssetReplacements(replacements: LocalAssetReplacement[
 
   for (const rep of replacements) {
     const actionType = String(rep.actionType || '').trim();
+    const isDisassembly = actionType.includes('دمونتاژ') || Boolean(rep.transferredToWarehouse);
+    const rawNewAsset = String(rep.newAssetId || '').trim();
     const rawNewReb = String(rep.newRebuildable || '').trim();
     let transferred = Boolean(rep.transferredToWarehouse);
     let warehouseAssetId = String(rep.warehouseAssetId || '').trim();
 
-    if (!transferred && actionType === 'دمونتاژ تجهیزات' && rawNewReb && isWarehouseCode(rawNewReb)) {
+    if (!transferred && isDisassembly && ((rawNewAsset && isWarehouseCode(rawNewAsset)) || (rawNewReb && isWarehouseCode(rawNewReb)))) {
       transferred = true;
-      warehouseAssetId = rawNewReb;
+      warehouseAssetId = rawNewAsset || rawNewReb;
     }
-    if (transferred && !warehouseAssetId && rawNewReb && !['AU-0000', 'AU-00000'].includes(rawNewReb.toUpperCase())) {
-      warehouseAssetId = rawNewReb;
+    if (transferred && !warehouseAssetId) {
+      const candidate = rawNewAsset || rawNewReb;
+      if (candidate && !['AU-0000', 'AU-00000'].includes(candidate.toUpperCase())) {
+        warehouseAssetId = candidate;
+      }
     }
 
-    const fieldNewReb = transferred
-      ? 'AU-0000'
-      : (rawNewReb || (actionType === 'دمونتاژ تجهیزات' ? 'AU-0000' : ''));
-
-    if (!fieldNewReb && !warehouseAssetId) continue;
+    const targetAsset = warehouseAssetId || rawNewAsset || (!['AU-0000', 'AU-00000', ''].includes(rawNewReb.toUpperCase()) ? rawNewReb : '');
+    const partCode = String(rep.rebuildable || rep.oldRebuildable || '').trim();
+    if (!isDisassembly && !targetAsset) continue;
+    if (isDisassembly && !partCode && !rep.asset && !rep.assetRecordId) continue;
 
     const recId = String(rep.assetRecordId || '').trim();
     const assetNorm = norm(rep.asset);
-    const oldNorm = norm(rep.oldRebuildable);
-    const oldRebRaw = String(rep.oldRebuildable || '').trim();
+    const partNorm = norm(partCode);
+    const targetNorm = norm(targetAsset);
 
     let srcDesc = String(rep.oldDescription || '').trim();
     let srcSup = '';
     let srcUnit = '';
+    let matchedSourceAsset = '';
+    let matchedSourceShort = '';
 
-    // ۱. به‌روزرسانی ردیف تجهیز محل (در دمونتاژ به AU-0000 بدون تغییر توضیحات محل، و در مونتاژ به Rebuildable جدید)
-    let matched = false;
-    if (fieldNewReb) {
-      for (const item of cloudCache.assets) {
-        const byId = recId && String(item.id) === recId;
-        const itemAssetMatches = assetNorm && (norm(item.asset) === assetNorm || (item.assetShort && norm(item.assetShort) === assetNorm));
-        const byAssetAndOld = Boolean(itemAssetMatches && oldNorm && norm(item.rebuildable) === oldNorm);
-        if (byId || (!recId && byAssetAndOld) || (recId && !matched && byAssetAndOld)) {
-          if (!srcDesc && item.description) srcDesc = String(item.description).trim();
-          if (!srcSup && item.supervision) srcSup = String(item.supervision).trim();
-          if (!srcUnit && item.unit) srcUnit = String(item.unit).trim();
-          item.rebuildable = fieldNewReb;
-          matched = true;
-          changed += 1;
-        }
+    const sourceItems: typeof cloudCache.assets = [];
+    for (const item of cloudCache.assets) {
+      const byId = recId && String(item.id) === recId;
+      const itemAssetMatches = assetNorm && (norm(item.asset) === assetNorm || (item.assetShort && norm(item.assetShort) === assetNorm));
+      const byAssetAndPart = Boolean(itemAssetMatches && partNorm && norm(item.rebuildable) === partNorm);
+      if (byId || (!recId && byAssetAndPart) || (recId && sourceItems.length === 0 && byAssetAndPart)) {
+        sourceItems.push(item);
       }
+    }
+    if (sourceItems.length === 0 && !assetNorm && partNorm) {
+      const fallback = cloudCache.assets.find((a) => norm(a.rebuildable) === partNorm);
+      if (fallback) sourceItems.push(fallback);
+    }
 
-      if (!matched && !assetNorm && oldNorm) {
-        const item = cloudCache.assets.find((a) => norm(a.rebuildable) === oldNorm);
-        if (item) {
-          if (!srcDesc && item.description) srcDesc = String(item.description).trim();
-          if (!srcSup && item.supervision) srcSup = String(item.supervision).trim();
-          if (!srcUnit && item.unit) srcUnit = String(item.unit).trim();
-          item.rebuildable = fieldNewReb;
-          matched = true;
-          changed += 1;
+    if (sourceItems[0]) {
+      if (!srcDesc && sourceItems[0].description) srcDesc = String(sourceItems[0].description).trim();
+      if (sourceItems[0].supervision) srcSup = String(sourceItems[0].supervision).trim();
+      if (sourceItems[0].unit) srcUnit = String(sourceItems[0].unit).trim();
+      matchedSourceAsset = String(sourceItems[0].asset || '').trim();
+      matchedSourceShort = String(sourceItems[0].assetShort || '').trim();
+    }
+
+    const isRealPart = Boolean(partCode && !['AU-0000', 'AU-00000'].includes(partCode.toUpperCase()));
+    const isTargetDifferent = Boolean(
+      targetAsset &&
+      !['AU-0000', 'AU-00000'].includes(targetAsset.toUpperCase()) &&
+      targetNorm !== assetNorm &&
+      targetNorm !== norm(matchedSourceAsset) &&
+      targetNorm !== norm(matchedSourceShort)
+    );
+
+    // ۱. به‌روزرسانی ردیف مبدا
+    if (isDisassembly) {
+      for (const item of sourceItems) {
+        item.rebuildable = 'AU-0000';
+        changed += 1;
+      }
+    } else if (isTargetDifferent) {
+      const deleteIds = new Set<string>();
+      for (const item of sourceItems) {
+        if (isWarehouseCode(item.asset)) {
+          deleteIds.add(String(item.id));
+        } else {
+          item.rebuildable = 'AU-0000';
         }
+        changed += 1;
+      }
+      if (deleteIds.size > 0) {
+        cloudCache.assets = cloudCache.assets.filter((a) => !deleteIds.has(String(a.id)));
       }
     }
 
-    // ۲. در صورت دمونتاژ و انتقال به انبارک بخش، ثبت قطعه دمونتاژشده در Asset ID انبارک
-    if (
-      transferred &&
-      warehouseAssetId &&
-      oldRebRaw &&
-      oldRebRaw.toUpperCase() !== 'AU-0000' &&
-      oldRebRaw.toUpperCase() !== 'AU-00000'
-    ) {
-      const whMeta = whUnitMap.get(warehouseAssetId.toUpperCase());
-      const partDesc = srcDesc || String(rep.newDescription || '').trim() || 'قطعه منتقل‌شده به انبارک';
+    // ۲. ثبت قطعه (Rebuildable ثابت) در ASSET ID مقصد یا انبارک بخش
+    if (targetAsset && isRealPart && (isDisassembly || isTargetDifferent)) {
+      const whMeta = whUnitMap.get(targetAsset.toUpperCase());
+      const partDesc = srcDesc || String(rep.newDescription || '').trim() || 'قطعه ثبت‌شده';
       const partSup = String(rep.warehouseSupervision || whMeta?.supervision || srcSup || '').trim();
       const partUnit = String(rep.warehouseUnit || whMeta?.name || srcUnit || '').trim();
-      const whNorm = norm(warehouseAssetId);
 
-      const existingSame = cloudCache.assets.find(
-        (a) => (norm(a.asset) === whNorm || norm(a.assetShort) === whNorm) && norm(a.rebuildable) === oldNorm
+      const targetRows = cloudCache.assets.filter(
+        (a) => norm(a.asset) === targetNorm || (a.assetShort && norm(a.assetShort) === targetNorm)
       );
+      const existingSame = targetRows.find((a) => norm(a.rebuildable) === partNorm);
       if (existingSame) {
         if (!existingSame.description && partDesc) {
           existingSame.description = partDesc;
           changed += 1;
         }
       } else {
-        const emptySlot = cloudCache.assets.find(
-          (a) =>
-            (norm(a.asset) === whNorm || norm(a.assetShort) === whNorm) &&
-            ['', 'au-0000', 'au-00000'].includes(norm(a.rebuildable))
-        );
+        const emptySlot = targetRows.find((a) => ['', 'au-0000', 'au-00000'].includes(norm(a.rebuildable)));
         if (emptySlot) {
-          emptySlot.rebuildable = oldRebRaw;
-          emptySlot.description = partDesc;
-          if (partSup) emptySlot.supervision = partSup;
-          if (partUnit) emptySlot.unit = partUnit;
+          emptySlot.rebuildable = partCode;
+          if (!emptySlot.description && partDesc) emptySlot.description = partDesc;
+          if (!emptySlot.supervision && partSup) emptySlot.supervision = partSup;
+          if (!emptySlot.unit && partUnit) emptySlot.unit = partUnit;
           changed += 1;
         } else {
+          const tpl = targetRows[0];
           cloudCache.assets.unshift({
-            id: `wh_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-            asset: warehouseAssetId,
-            assetShort: warehouseAssetId,
-            rebuildable: oldRebRaw,
-            description: partDesc,
-            supervision: partSup,
-            unit: partUnit,
+            id: `${transferred ? 'wh' : 'mv'}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            asset: tpl?.asset || targetAsset,
+            assetShort: tpl?.assetShort || targetAsset,
+            rebuildable: partCode,
+            description: tpl?.description || partDesc,
+            supervision: tpl?.supervision || partSup,
+            unit: tpl?.unit || partUnit,
             importedFromExcel: false,
             createdAt: new Date().toISOString(),
           });
@@ -620,21 +641,15 @@ export function applyLocalAssetReplacements(replacements: LocalAssetReplacement[
       }
     }
 
-    // ۳. در صورت مونتاژ قطعه روی تجهیز محل (غیرانبارکی)، حذف قطعه نصب‌شده از موجودی انبارک‌ها
-    if (
-      !transferred &&
-      fieldNewReb &&
-      fieldNewReb.toUpperCase() !== 'AU-0000' &&
-      fieldNewReb.toUpperCase() !== 'AU-00000'
-    ) {
-      const newNorm = norm(fieldNewReb);
+    // ۳. در صورت مونتاژ قطعه روی تجهیز محل (غیرانبارکی)، حذف قطعه از موجودی انبارک‌ها
+    if (!isDisassembly && isRealPart && targetAsset && !isWarehouseCode(targetAsset)) {
       const beforeLen = cloudCache.assets.length;
       cloudCache.assets = cloudCache.assets.filter(
         (a) =>
           !(
-            norm(a.rebuildable) === newNorm &&
+            norm(a.rebuildable) === partNorm &&
             isWarehouseCode(a.asset) &&
-            norm(a.asset) !== assetNorm
+            norm(a.asset) !== targetNorm
           )
       );
       if (cloudCache.assets.length !== beforeLen) {

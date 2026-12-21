@@ -41,7 +41,7 @@ interface AdminSession {
   permissions: AdminPermissions;
 }
 
-const APP_VERSION = '3.3.16';
+const APP_VERSION = '3.3.17';
 const ORG_STRUCTURE_VERSION = 'v3_telecom_tech_workshops';
 
 const DEFAULT_SUPERVISIONS = [
@@ -894,6 +894,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       asset: string;
       oldRebuildable: string;
       oldDescription: string;
+      newAssetId: string;
       newRebuildable: string;
       transferredToWarehouse: boolean;
       warehouseAssetId: string;
@@ -906,43 +907,51 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     const seenReplKeys = new Set<string>();
     const pushRepl = (item: Record<string, unknown>, fallbackAsset = '', fallbackOld = '', fallbackAction = '') => {
       const actionType = sStr(item.actionType || fallbackAction, 100);
+      const isDisassembly = actionType.includes('دمونتاژ');
+      const isAssembly = actionType.includes('مونتاژ') && !isDisassembly;
+      const rawNewAsset = sStr(item.newAssetId, 200);
       const rawNewReb = sStr(item.newRebuildable, 200);
       let transferred = Boolean(item.transferredToWarehouse);
       let warehouseAssetId = sStr(item.warehouseAssetId, 200);
 
-      if (!transferred && actionType === 'دمونتاژ تجهیزات' && rawNewReb && isWarehouseAssetCode(rawNewReb)) {
+      if (!transferred && isDisassembly && ((rawNewAsset && isWarehouseAssetCode(rawNewAsset)) || (rawNewReb && isWarehouseAssetCode(rawNewReb)))) {
         transferred = true;
-        warehouseAssetId = rawNewReb;
+        warehouseAssetId = rawNewAsset || rawNewReb;
       }
-      if (transferred && !warehouseAssetId && rawNewReb && rawNewReb.toUpperCase() !== 'AU-0000' && rawNewReb.toUpperCase() !== 'AU-00000') {
-        warehouseAssetId = rawNewReb;
+      if (transferred && !warehouseAssetId) {
+        const candidate = rawNewAsset || rawNewReb;
+        if (candidate && candidate.toUpperCase() !== 'AU-0000' && candidate.toUpperCase() !== 'AU-00000') {
+          warehouseAssetId = candidate;
+        }
       }
 
-      const fieldNewReb = transferred
-        ? 'AU-0000'
-        : (rawNewReb || (actionType === 'دمونتاژ تجهیزات' ? 'AU-0000' : ''));
-
-      if (!fieldNewReb && !warehouseAssetId) return;
-
-      const oldReb = sStr(item.oldRebuildable || fallbackOld, 200);
-      const oldDesc = sStr(item.oldDescription || item.oldRebuildableDesc, 500);
+      const targetAssetId = warehouseAssetId || rawNewAsset || (!['AU-0000', 'AU-00000', ''].includes(rawNewReb.toUpperCase()) ? rawNewReb : '');
+      const rebCode = sStr(item.rebuildable || item.oldRebuildable || fallbackOld, 200);
       const assetName = sStr(item.asset || fallbackAsset, 200);
       const assetRecordId = sStr(item.assetRecordId, 128);
+
+      if (!isDisassembly && !targetAssetId && !warehouseAssetId) return;
+      if (isDisassembly && !rebCode && !assetName && !assetRecordId) return;
+
+      const oldDesc = sStr(item.oldDescription || item.oldRebuildableDesc, 500);
       const whMeta = warehouseAssetId ? warehouseUnitByCode.get(warehouseAssetId.toUpperCase()) : undefined;
       const whUnit = sStr(item.warehouseUnit || whMeta?.name || '', 200);
       const whSup = sStr(item.warehouseSupervision || whMeta?.supervision || '', 200);
+      const fieldNewReb = isDisassembly || transferred ? 'AU-0000' : '';
       const newDesc = transferred
         ? sStr(item.newDescription || item.warehouseDescription || (whUnit ? `انبارک ${whUnit}` : defaultWarehouseDesc), 500)
-        : sStr(item.newDescription || item.newRebuildableDesc || '', 500);
-      const key = `${assetRecordId}|${assetName.toLowerCase()}|${oldReb.toLowerCase()}|${fieldNewReb.toLowerCase()}|${warehouseAssetId.toLowerCase()}|${transferred ? '1' : '0'}`;
+        : sStr(item.newDescription || item.newAssetDesc || item.newRebuildableDesc || '', 500);
+
+      const key = `${actionType}|${assetRecordId}|${assetName.toLowerCase()}|${rebCode.toLowerCase()}|${targetAssetId.toLowerCase()}|${transferred ? '1' : '0'}`;
       if (seenReplKeys.has(key)) return;
       seenReplKeys.add(key);
       replList.push({
         actionType,
         assetRecordId,
         asset: assetName,
-        oldRebuildable: oldReb,
+        oldRebuildable: rebCode,
         oldDescription: oldDesc,
+        newAssetId: targetAssetId,
         newRebuildable: fieldNewReb,
         transferredToWarehouse: transferred,
         warehouseAssetId,
@@ -981,135 +990,140 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       asset: string;
       oldRebuildable: string;
       newRebuildable: string;
+      newAssetId?: string;
       warehouseAssetId?: string;
       newDescription?: string;
     }> = [];
 
     for (const rep of replList) {
-      let targetRows: Array<{ id: string; asset: string; rebuildable: string; description: string; supervision: string; unit: string }> = [];
+      let sourceRows: Array<{ id: string; asset: string; asset_short: string; rebuildable: string; description: string; supervision: string; unit: string }> = [];
 
       if (rep.assetRecordId && !rep.assetRecordId.startsWith('def_')) {
         const byId = await db
-          .prepare('SELECT id, asset, rebuildable, description, supervision, unit FROM assets WHERE id = ? LIMIT 1')
+          .prepare('SELECT id, asset, asset_short, rebuildable, description, supervision, unit FROM assets WHERE id = ? LIMIT 1')
           .bind(rep.assetRecordId)
-          .first<{ id: string; asset: string; rebuildable: string; description: string; supervision: string; unit: string }>();
-        if (byId) targetRows = [byId];
+          .first<{ id: string; asset: string; asset_short: string; rebuildable: string; description: string; supervision: string; unit: string }>();
+        if (byId) sourceRows = [byId];
       }
 
-      if (targetRows.length === 0 && rep.asset && rep.oldRebuildable) {
+      if (sourceRows.length === 0 && rep.asset && rep.oldRebuildable) {
         const byAssetAndOld = await db
           .prepare(
-            'SELECT id, asset, rebuildable, description, supervision, unit FROM assets WHERE (TRIM(LOWER(asset)) = TRIM(LOWER(?)) OR TRIM(LOWER(asset_short)) = TRIM(LOWER(?))) AND TRIM(LOWER(rebuildable)) = TRIM(LOWER(?))'
+            'SELECT id, asset, asset_short, rebuildable, description, supervision, unit FROM assets WHERE (TRIM(LOWER(asset)) = TRIM(LOWER(?)) OR TRIM(LOWER(asset_short)) = TRIM(LOWER(?))) AND TRIM(LOWER(rebuildable)) = TRIM(LOWER(?))'
           )
           .bind(rep.asset, rep.asset, rep.oldRebuildable)
-          .all<{ id: string; asset: string; rebuildable: string; description: string; supervision: string; unit: string }>();
-        targetRows = byAssetAndOld.results || [];
+          .all<{ id: string; asset: string; asset_short: string; rebuildable: string; description: string; supervision: string; unit: string }>();
+        sourceRows = byAssetAndOld.results || [];
       }
 
-      if (targetRows.length === 0 && !rep.asset && rep.oldRebuildable) {
+      if (sourceRows.length === 0 && !rep.asset && rep.oldRebuildable) {
         const byOldOnly = await db
           .prepare(
-            'SELECT id, asset, rebuildable, description, supervision, unit FROM assets WHERE TRIM(LOWER(rebuildable)) = TRIM(LOWER(?)) LIMIT 1'
+            'SELECT id, asset, asset_short, rebuildable, description, supervision, unit FROM assets WHERE TRIM(LOWER(rebuildable)) = TRIM(LOWER(?)) LIMIT 1'
           )
           .bind(rep.oldRebuildable)
-          .first<{ id: string; asset: string; rebuildable: string; description: string; supervision: string; unit: string }>();
-        if (byOldOnly) targetRows = [byOldOnly];
+          .first<{ id: string; asset: string; asset_short: string; rebuildable: string; description: string; supervision: string; unit: string }>();
+        if (byOldOnly) sourceRows = [byOldOnly];
       }
 
-      // ۱. به‌روزرسانی ردیف محل نصب در دیتابیس (در دمونتاژ به AU-0000 و در مونتاژ به Rebuildable جدید)
-      if (rep.newRebuildable) {
-        for (const row of targetRows) {
-          assetUpdateStmts.push(
-            db
-              .prepare('UPDATE assets SET rebuildable = ? WHERE id = ?')
-              .bind(rep.newRebuildable, row.id)
-          );
+      const srcRow = sourceRows[0];
+      const isDisassembly = rep.actionType.includes('دمونتاژ') || rep.transferredToWarehouse;
+      const targetAsset = rep.warehouseAssetId || rep.newAssetId;
+      const partCode = rep.oldRebuildable;
+      const partDesc = rep.oldDescription || srcRow?.description || rep.newDescription || 'قطعه ثبت‌شده';
+      const isRealPart = Boolean(partCode && !['AU-0000', 'AU-00000'].includes(partCode.toUpperCase()));
+      const isTargetDifferent = Boolean(
+        targetAsset &&
+        targetAsset.toUpperCase() !== 'AU-0000' &&
+        targetAsset.toUpperCase() !== 'AU-00000' &&
+        targetAsset.trim().toLowerCase() !== (srcRow?.asset || rep.asset || '').trim().toLowerCase() &&
+        targetAsset.trim().toLowerCase() !== (srcRow?.asset_short || '').trim().toLowerCase()
+      );
+
+      // ۱. به‌روزرسانی/حذف ردیف مبدا: در دمونتاژ یا انتقال به Asset جدید، محل قبلی خالی (AU-0000) یا از انبارک حذف می‌شود
+      if (isDisassembly) {
+        for (const row of sourceRows) {
+          assetUpdateStmts.push(db.prepare("UPDATE assets SET rebuildable = 'AU-0000' WHERE id = ?").bind(row.id));
           replacedAssets.push({
             id: row.id,
             asset: row.asset,
             oldRebuildable: row.rebuildable,
-            newRebuildable: rep.newRebuildable,
+            newRebuildable: 'AU-0000',
+            newAssetId: targetAsset || undefined,
             warehouseAssetId: rep.warehouseAssetId || undefined,
+          });
+        }
+      } else if (isTargetDifferent) {
+        for (const row of sourceRows) {
+          if (isWarehouseAssetCode(row.asset)) {
+            assetUpdateStmts.push(db.prepare('DELETE FROM assets WHERE id = ?').bind(row.id));
+          } else {
+            assetUpdateStmts.push(db.prepare("UPDATE assets SET rebuildable = 'AU-0000' WHERE id = ?").bind(row.id));
+          }
+          replacedAssets.push({
+            id: row.id,
+            asset: row.asset,
+            oldRebuildable: row.rebuildable,
+            newRebuildable: isWarehouseAssetCode(row.asset) ? '' : 'AU-0000',
+            newAssetId: targetAsset,
           });
         }
       }
 
-      // ۲. در صورت دمونتاژ و انتقال به انبارک بخش، ثبت Rebuildable دمونتاژشده در Asset ID انبارک مربوطه
-      if (
-        rep.transferredToWarehouse &&
-        rep.warehouseAssetId &&
-        rep.oldRebuildable &&
-        rep.oldRebuildable.toUpperCase() !== 'AU-0000' &&
-        rep.oldRebuildable.toUpperCase() !== 'AU-00000'
-      ) {
-        const srcRow = targetRows[0];
-        const partDesc = rep.oldDescription || srcRow?.description || rep.newDescription || 'قطعه منتقل‌شده به انبارک';
+      // ۲. ثبت قطعه (Rebuildable ثابت) روی ASSET ID مقصد یا انبارک بخش
+      if (targetAsset && isRealPart && (isDisassembly || isTargetDifferent)) {
         const partSup = rep.warehouseSupervision || srcRow?.supervision || '';
         const partUnit = rep.warehouseUnit || srcRow?.unit || '';
 
-        const existingWhSame = await db
-          .prepare('SELECT id, description FROM assets WHERE TRIM(LOWER(asset)) = TRIM(LOWER(?)) AND TRIM(LOWER(rebuildable)) = TRIM(LOWER(?)) LIMIT 1')
-          .bind(rep.warehouseAssetId, rep.oldRebuildable)
-          .first<{ id: string; description: string }>();
+        const existingTargetRows = await db
+          .prepare('SELECT id, asset, asset_short, rebuildable, description, supervision, unit FROM assets WHERE TRIM(LOWER(asset)) = TRIM(LOWER(?)) OR TRIM(LOWER(asset_short)) = TRIM(LOWER(?))')
+          .bind(targetAsset, targetAsset)
+          .all<{ id: string; asset: string; asset_short: string; rebuildable: string; description: string; supervision: string; unit: string }>();
+        const targetList = existingTargetRows.results || [];
+        const existingSame = targetList.find((r) => r.rebuildable.trim().toLowerCase() === partCode.trim().toLowerCase());
 
-        if (existingWhSame) {
-          if (!existingWhSame.description && partDesc) {
-            assetUpdateStmts.push(
-              db.prepare('UPDATE assets SET description = ? WHERE id = ?').bind(partDesc, existingWhSame.id)
-            );
+        if (existingSame) {
+          if (!existingSame.description && partDesc) {
+            assetUpdateStmts.push(db.prepare('UPDATE assets SET description = ? WHERE id = ?').bind(partDesc, existingSame.id));
           }
         } else {
-          const emptyWhSlot = await db
-            .prepare("SELECT id FROM assets WHERE TRIM(LOWER(asset)) = TRIM(LOWER(?)) AND TRIM(LOWER(rebuildable)) IN ('', 'au-0000', 'au-00000') LIMIT 1")
-            .bind(rep.warehouseAssetId)
-            .first<{ id: string }>();
-
-          if (emptyWhSlot) {
+          const emptyTargetSlot = targetList.find((r) => ['', 'au-0000', 'au-00000'].includes(r.rebuildable.trim().toLowerCase()));
+          if (emptyTargetSlot) {
             assetUpdateStmts.push(
               db
-                .prepare("UPDATE assets SET rebuildable = ?, description = ?, supervision = COALESCE(NULLIF(?, ''), supervision), unit = COALESCE(NULLIF(?, ''), unit) WHERE id = ?")
-                .bind(rep.oldRebuildable, partDesc, partSup, partUnit, emptyWhSlot.id)
+                .prepare("UPDATE assets SET rebuildable = ?, description = COALESCE(NULLIF(description, ''), ?), supervision = COALESCE(NULLIF(supervision, ''), ?), unit = COALESCE(NULLIF(unit, ''), ?) WHERE id = ?")
+                .bind(partCode, partDesc, partSup, partUnit, emptyTargetSlot.id)
             );
           } else {
-            const safeSlug = `${rep.warehouseAssetId}_${rep.oldRebuildable}`
-              .replace(/[^a-zA-Z0-9_-]/g, '_')
-              .slice(0, 80);
-            const newWhRowId = `wh_${safeSlug}_${Date.now().toString(36)}`;
+            const templateRow = targetList[0];
+            const destFullAsset = templateRow?.asset || targetAsset;
+            const destShortAsset = templateRow?.asset_short || targetAsset;
+            const destDesc = templateRow?.description || partDesc;
+            const destSup = templateRow?.supervision || partSup;
+            const destUnit = templateRow?.unit || partUnit;
+            const safeSlug = `${destFullAsset}_${partCode}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+            const newDestId = `${rep.transferredToWarehouse ? 'wh' : 'mv'}_${safeSlug}_${Date.now().toString(36)}`;
             assetUpdateStmts.push(
               db
                 .prepare(
                   'INSERT OR IGNORE INTO assets (id, asset, asset_short, rebuildable, description, supervision, unit, imported_from_excel, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)'
                 )
-                .bind(
-                  newWhRowId,
-                  rep.warehouseAssetId,
-                  rep.warehouseAssetId,
-                  rep.oldRebuildable,
-                  partDesc,
-                  partSup,
-                  partUnit,
-                  now
-                )
+                .bind(newDestId, destFullAsset, destShortAsset, partCode, destDesc, destSup, destUnit, now)
             );
           }
         }
       }
 
-      // ۳. در صورت مونتاژ قطعه روی تجهیز محل (غیرانبارکی)، حذف قطعه نصب‌شده از موجودی انبارک‌ها
-      if (
-        !rep.transferredToWarehouse &&
-        rep.newRebuildable &&
-        rep.newRebuildable.toUpperCase() !== 'AU-0000' &&
-        rep.newRebuildable.toUpperCase() !== 'AU-00000'
-      ) {
+      // ۳. در صورت مونتاژ قطعه روی تجهیز محل (غیرانبارکی)، حذف نسخه تکراری همان قطعه از انبارک‌ها
+      if (!isDisassembly && isRealPart && targetAsset && !isWarehouseAssetCode(targetAsset)) {
         const whHoldingRows = await db
           .prepare('SELECT id, asset FROM assets WHERE TRIM(LOWER(rebuildable)) = TRIM(LOWER(?))')
-          .bind(rep.newRebuildable)
+          .bind(partCode)
           .all<{ id: string; asset: string }>();
         for (const whRow of whHoldingRows.results || []) {
           if (
             isWarehouseAssetCode(whRow.asset) &&
-            whRow.asset.trim().toLowerCase() !== rep.asset.trim().toLowerCase()
+            whRow.asset.trim().toLowerCase() !== targetAsset.trim().toLowerCase()
           ) {
             assetUpdateStmts.push(db.prepare('DELETE FROM assets WHERE id = ?').bind(whRow.id));
           }

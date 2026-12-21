@@ -1252,7 +1252,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.16</span>
+              <span id="appHeaderVersionBadge">v3.3.17</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -1603,18 +1603,18 @@
             </select>
           </div>
 
-          <!-- زیرفیلد شرطی: Rebuildable جدید برای فعالیت‌های مونتاژ و دمونتاژ -->
+          <!-- زیرفیلد شرطی: ASSET ID جدید برای فعالیت‌های مونتاژ و دمونتاژ -->
           <div id="newRebuildableGroup" class="hidden p-3.5 rounded-2xl bg-cyan-950/60 border border-cyan-500/50 space-y-2.5 animate-fadeIn">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <label for="newRebuildableInput" class="block text-xs font-extrabold text-cyan-300">
-                Rebuildable جدید:
+                ASSET ID جدید:
               </label>
               <span id="newRebuildableOldHint" class="hidden text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700 break-all"></span>
             </div>
             <div class="space-y-2">
               <div class="flex gap-2">
-                <input type="text" id="newRebuildableInput" oninput="handleNewRebuildableInput()" placeholder="شماره Rebuildable جدید را وارد کنید..." dir="ltr" class="flex-1 min-w-0 bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-mono text-left text-slate-100 outline-none">
-                <button type="button" onclick="openQrScannerModal('newRebuildableInput')" class="px-3 bg-slate-800 hover:bg-slate-700 active:bg-cyan-500 active:text-slate-950 border border-slate-700 hover:border-cyan-500 rounded-xl text-cyan-300 flex items-center justify-center gap-1 transition shadow-sm cursor-pointer shrink-0" title="اسکن بارکد / QR کد قطعه جدید با دوربین">
+                <input type="text" id="newRebuildableInput" list="asettList" oninput="handleNewRebuildableInput()" placeholder="کد ASSET ID جدید (مقصد) را وارد یا اسکن کنید..." dir="ltr" class="flex-1 min-w-0 bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-mono text-left text-slate-100 outline-none">
+                <button type="button" onclick="openQrScannerModal('newRebuildableInput')" class="px-3 bg-slate-800 hover:bg-slate-700 active:bg-cyan-500 active:text-slate-950 border border-slate-700 hover:border-cyan-500 rounded-xl text-cyan-300 flex items-center justify-center gap-1 transition shadow-sm cursor-pointer shrink-0" title="اسکن بارکد / QR کد ASSET ID جدید با دوربین">
                   <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
                   <span class="text-[11px] font-bold hidden sm:inline">اسکن</span>
                 </button>
@@ -1631,7 +1631,7 @@
               <button type="button" onclick="clearWarehouseTransfer(true)" class="text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer shrink-0">لغو</button>
             </div>
             <p class="text-[11px] text-cyan-200/80 leading-relaxed">
-              در صورت وارد کردن مقدار، پس از ثبت فعالیت به‌صورت خودکار در دیتابیس جایگزین Rebuildable قبلی می‌شود.
+              در صورت وارد کردن مقدار، پس از ثبت فعالیت، ASSET ID این Rebuildable در دیتابیس به مقدار جدید تغییر می‌یابد (و در دمونتاژ محل قبلی با AU-0000 خالی می‌شود).
             </p>
           </div>
 
@@ -2158,8 +2158,7 @@
                 <th class="sticky top-0 z-30 p-3 whitespace-nowrap bg-slate-950 border-b border-slate-700">واحد</th>
                 <th class="sticky top-0 z-30 p-3 whitespace-nowrap bg-slate-950 border-b border-slate-700">سمت سازمانی</th>
                 <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">ASETT ID</th>
-                <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">Rebuildable ID قبلی</th>
-                <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">Rebuildable ID جدید</th>
+                <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">Rebuildable ID</th>
                 <th class="sticky top-0 z-30 p-3 whitespace-nowrap min-w-[160px] bg-slate-950 border-b border-slate-700">مقصد / توضیحات انتقال</th>
                 <th class="sticky top-0 z-30 p-3 whitespace-nowrap min-w-[220px] bg-slate-950 border-b border-slate-700">نوع اقدام / فعالیت و زمان</th>
                 <th class="sticky top-0 z-30 p-3 whitespace-nowrap font-mono bg-slate-950 border-b border-slate-700">شماره مرجع (Config/Calib)</th>
@@ -2176,7 +2175,7 @@
                 <th class="sticky top-0 left-0 z-40 p-3 text-center whitespace-nowrap bg-slate-950 border-b border-slate-700 shadow-md">عملیات</th>
               </tr>
               <tr id="reportsTopScrollHeaderRow" class="hidden">
-                <th colspan="23" class="sticky z-20 p-0 bg-slate-900 font-normal" style="top: var(--reports-thead-height, 44px);">
+                <th colspan="22" class="sticky z-20 p-0 bg-slate-900 font-normal" style="top: var(--reports-thead-height, 44px);">
                   <div id="reportsTopScrollBarSticky" class="sticky right-0 flex items-center gap-2 px-2 py-1.5 w-full box-border">
                     <button type="button" id="reportsScrollRightBtn" onclick="scrollReportsTableBy(360)" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 border border-slate-600 text-[11px] font-bold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" title="انتقال جدول به سمت راست">
                       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
@@ -3816,7 +3815,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">نگارش پروژه:</span>
-            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.16</span>
+            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.17</span>
           </div>
           <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition cursor-pointer shadow">
             <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -4115,6 +4114,6 @@
   <!-- بارگذاری اطلاعات اولیه پرسنل از فایل استخراج‌شده از اکسل -->
   <script src="personnel-data.js?v=3"></script>
   <!-- بارگذاری هسته منطق و عملیات مرکزی سیستم -->
-  <script src="app.js?v=3.3.16"></script>
+  <script src="app.js?v=3.3.17"></script>
 </body>
 </html>
