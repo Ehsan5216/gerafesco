@@ -514,7 +514,61 @@ export function applyLocalAssetReplacements(replacements: LocalAssetReplacement[
 
   for (const rep of replacements) {
     const actionType = String(rep.actionType || '').trim();
+    const partCode = String(rep.rebuildable || rep.oldRebuildable || '').trim();
+    const partNorm = norm(partCode);
+    let srcDesc = String(rep.oldDescription || '').trim();
+    const recId = String(rep.assetRecordId || '').trim();
     const isDisassembly = actionType.includes('دمونتاژ') || Boolean(rep.transferredToWarehouse);
+    const isAssembly = actionType.includes('مونتاژ') && !isDisassembly;
+    const warehouseSrcId = String(rep.warehouseAssetId || '').trim();
+
+    if (isAssembly && warehouseSrcId && partCode) {
+      const whNorm = norm(warehouseSrcId);
+      const beforeLen = cloudCache.assets.length;
+      cloudCache.assets = cloudCache.assets.filter((item) => {
+        const isChosenWarehouse = norm(item.asset) === whNorm || (item.assetShort && norm(item.assetShort) === whNorm);
+        const isTargetSlotId = recId && String(item.id) === recId;
+        if (!isTargetSlotId && isChosenWarehouse && norm(item.rebuildable) === partNorm) {
+          return false;
+        }
+        return true;
+      });
+      if (cloudCache.assets.length !== beforeLen) {
+        changed += beforeLen - cloudCache.assets.length;
+      }
+
+      const targetEqAsset = String(rep.asset || '').trim();
+      if (targetEqAsset) {
+        const targetNormEq = norm(targetEqAsset);
+        const targetRows = cloudCache.assets.filter(
+          (a) => norm(a.asset) === targetNormEq || (a.assetShort && norm(a.assetShort) === targetNormEq)
+        );
+        const exactEmptySlot = recId
+          ? targetRows.find((a) => String(a.id) === recId && ['', 'au-0000', 'au-00000'].includes(norm(a.rebuildable)))
+          : undefined;
+        const emptySlot = exactEmptySlot || targetRows.find((a) => ['', 'au-0000', 'au-00000'].includes(norm(a.rebuildable)));
+        if (emptySlot) {
+          emptySlot.rebuildable = partCode;
+          if (!emptySlot.description && srcDesc) emptySlot.description = srcDesc;
+          changed += 1;
+        } else {
+          const tpl = targetRows[0];
+          cloudCache.assets.unshift({
+            id: `asm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            asset: tpl?.asset || targetEqAsset,
+            assetShort: tpl?.assetShort || targetEqAsset,
+            rebuildable: partCode,
+            description: tpl?.description || srcDesc || 'قطعه مونتاژشده',
+            supervision: tpl?.supervision || '',
+            unit: tpl?.unit || '',
+            importedFromExcel: false,
+            createdAt: new Date().toISOString(),
+          });
+          changed += 1;
+        }
+      }
+      continue;
+    }
     const rawNewAsset = String(rep.newAssetId || '').trim();
     const rawNewReb = String(rep.newRebuildable || '').trim();
     let transferred = Boolean(rep.transferredToWarehouse);
@@ -532,16 +586,12 @@ export function applyLocalAssetReplacements(replacements: LocalAssetReplacement[
     }
 
     const targetAsset = warehouseAssetId || rawNewAsset || (!['AU-0000', 'AU-00000', ''].includes(rawNewReb.toUpperCase()) ? rawNewReb : '');
-    const partCode = String(rep.rebuildable || rep.oldRebuildable || '').trim();
     if (!isDisassembly && !targetAsset) continue;
     if (isDisassembly && !partCode && !rep.asset && !rep.assetRecordId) continue;
 
-    const recId = String(rep.assetRecordId || '').trim();
     const assetNorm = norm(rep.asset);
-    const partNorm = norm(partCode);
     const targetNorm = norm(targetAsset);
 
-    let srcDesc = String(rep.oldDescription || '').trim();
     let srcSup = '';
     let srcUnit = '';
     let matchedSourceAsset = '';

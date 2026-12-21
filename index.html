@@ -129,6 +129,10 @@
     window.applyTransferToRepairShop = window.applyTransferToRepairShop || function() {};
     window.applyTransferPreset = window.applyTransferPreset || function() {};
     window.clearWarehouseTransfer = window.clearWarehouseTransfer || function() {};
+    window.openAssemblyWarehousePicker = window.openAssemblyWarehousePicker || function() {};
+    window.filterAssemblyWarehouseList = window.filterAssemblyWarehouseList || function() {};
+    window.onAssemblyWarehouseFilterChange = window.onAssemblyWarehouseFilterChange || function() {};
+    window.clearAssemblySelection = window.clearAssemblySelection || function() {};
     window.cancelPwaExit = window.cancelPwaExit || function() {};
     window.confirmPwaExit = window.confirmPwaExit || function() {};
     window.openActivityTimeModal = window.openActivityTimeModal || function() {};
@@ -1252,7 +1256,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.17</span>
+              <span id="appHeaderVersionBadge">v3.3.18</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -1632,6 +1636,27 @@
             </div>
             <p class="text-[11px] text-cyan-200/80 leading-relaxed">
               در صورت وارد کردن مقدار، پس از ثبت فعالیت، ASSET ID این Rebuildable در دیتابیس به مقدار جدید تغییر می‌یابد (و در دمونتاژ محل قبلی با AU-0000 خالی می‌شود).
+            </p>
+          </div>
+
+          <!-- زیرفیلد شرطی: انتخاب Rebuildable ID از انبارک بخش برای فعالیت مونتاژ -->
+          <div id="assemblyRebuildableGroup" class="hidden p-3.5 rounded-2xl bg-cyan-950/60 border border-cyan-500/50 space-y-2.5 animate-fadeIn">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <label class="block text-xs font-extrabold text-cyan-300">
+                انتخاب Rebuildable ID از انبارک بخش:
+              </label>
+              <span id="assemblyWarehouseBadge" class="text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700">انبارک انتخاب نشده</span>
+            </div>
+            <div class="space-y-2">
+              <div class="flex gap-2">
+                <input type="text" id="assemblyRebuildableInput" readonly placeholder="لطفاً قطعه را از انبارک بخش انتخاب کنید..." dir="ltr" class="flex-1 min-w-0 bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-mono text-left text-slate-100 outline-none cursor-pointer" onclick="openAssemblyWarehousePicker()">
+                <button type="button" onclick="openAssemblyWarehousePicker()" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition cursor-pointer shrink-0">
+                  <span>انتخاب انبارک و قطعه</span>
+                </button>
+              </div>
+            </div>
+            <p class="text-[11px] text-cyan-200/80 leading-relaxed">
+              در فعالیت مونتاژ، قطعه قابل بازسازی (Rebuildable ID) از انبارک بخش انتخاب و به این تجهیز منتقل می‌شود و از موجودی انبارک کسر می‌گردد.
             </p>
           </div>
 
@@ -3836,7 +3861,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">نگارش پروژه:</span>
-            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.17</span>
+            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.18</span>
           </div>
           <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition cursor-pointer shadow">
             <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -3939,6 +3964,47 @@
 
       <div class="flex justify-end pt-2 border-t border-slate-800 shrink-0">
         <button type="button" onclick="closeModal('warehousePickerModal')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition cursor-pointer">
+          انصراف و بستن
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال انتخاب قطعه از انبارک بخش (ویژه فعالیت مونتاژ) -->
+  <div id="assemblyWarehousePickerModal" onclick="if(event.target === this) closeModal('assemblyWarehousePickerModal')" class="hidden fixed inset-0 z-[1060] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl p-5 space-y-4 my-8 text-right max-h-[88vh] flex flex-col">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-sm sm:text-base font-extrabold text-amber-300">انتخاب قطعه از انبارک بخش (مونتاژ)</h3>
+            <p id="assemblyWarehousePickerSubtitle" class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">انبارک و قطعه قابل بازسازی مورد نظر را انتخاب فرمایید</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('assemblyWarehousePickerModal')" class="text-slate-400 hover:text-slate-200 cursor-pointer p-1 shrink-0" title="بستن">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div id="assemblyWarehouseFilterWrap" class="hidden shrink-0 space-y-1">
+        <label for="assemblyWarehouseFilterSelect" class="block text-[11px] font-bold text-slate-300">انتخاب انبارک بخش:</label>
+        <select id="assemblyWarehouseFilterSelect" onchange="onAssemblyWarehouseFilterChange()" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none cursor-pointer">
+          <option value="">همه انبارک‌های مجاز</option>
+        </select>
+      </div>
+
+      <div class="relative shrink-0">
+        <input type="text" id="assemblyWarehouseSearchInput" oninput="filterAssemblyWarehouseList()" placeholder="جستجو بر اساس کد قطعه یا توضیحات انبارک..." class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-100 outline-none">
+      </div>
+
+      <div id="assemblyWarehouseListContainer" class="flex-1 overflow-y-auto space-y-2 pr-0.5 min-h-[160px]">
+        <!-- لیست قطعات موجود در انبارک‌ها توسط JS رندر می‌شود -->
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-slate-800 shrink-0">
+        <button type="button" onclick="closeModal('assemblyWarehousePickerModal')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition cursor-pointer">
           انصراف و بستن
         </button>
       </div>
@@ -4135,6 +4201,6 @@
   <!-- بارگذاری اطلاعات اولیه پرسنل از فایل استخراج‌شده از اکسل -->
   <script src="personnel-data.js?v=3"></script>
   <!-- بارگذاری هسته منطق و عملیات مرکزی سیستم -->
-  <script src="app.js?v=3.3.17"></script>
+  <script src="app.js?v=3.3.18"></script>
 </body>
 </html>

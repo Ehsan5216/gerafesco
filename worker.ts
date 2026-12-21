@@ -1040,6 +1040,98 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
         targetAsset.trim().toLowerCase() !== (srcRow?.asset_short || '').trim().toLowerCase()
       );
 
+      const isAssembly = rep.actionType.includes('مونتاژ') && !isDisassembly;
+      const warehouseSrcId = sStr(rep.warehouseAssetId, 200);
+
+      if (isAssembly && warehouseSrcId && partCode) {
+        // ۱. کسر دقیق قطعه فقط از انبارک انتخاب‌شده (بدون حذف از سایر انبارک‌ها)
+        if (rep.assetRecordId) {
+          assetUpdateStmts.push(
+            db
+              .prepare(
+                'DELETE FROM assets WHERE (TRIM(LOWER(asset)) = TRIM(LOWER(?)) OR TRIM(LOWER(asset_short)) = TRIM(LOWER(?))) AND TRIM(LOWER(rebuildable)) = TRIM(LOWER(?)) AND id != ?'
+              )
+              .bind(warehouseSrcId, warehouseSrcId, partCode, rep.assetRecordId)
+          );
+        } else {
+          assetUpdateStmts.push(
+            db
+              .prepare(
+                'DELETE FROM assets WHERE (TRIM(LOWER(asset)) = TRIM(LOWER(?)) OR TRIM(LOWER(asset_short)) = TRIM(LOWER(?))) AND TRIM(LOWER(rebuildable)) = TRIM(LOWER(?))'
+              )
+              .bind(warehouseSrcId, warehouseSrcId, partCode)
+          );
+        }
+
+        // ۲. نصب قطعه روی اسلات خالی انتخاب‌شده (AU-0000) در ASSET ID تجهیز محل
+        const targetEqAsset = sStr(rep.asset, 200);
+        if (targetEqAsset) {
+          const targetRowsRes = await db
+            .prepare(
+              'SELECT id, asset, asset_short, rebuildable, description, supervision, unit FROM assets WHERE TRIM(LOWER(asset)) = TRIM(LOWER(?)) OR TRIM(LOWER(asset_short)) = TRIM(LOWER(?))'
+            )
+            .bind(targetEqAsset, targetEqAsset)
+            .all<{ id: string; asset: string; asset_short: string; rebuildable: string; description: string; supervision: string; unit: string }>();
+          const targetList = targetRowsRes.results || [];
+          const exactEmptySlot = rep.assetRecordId
+            ? targetList.find(
+                (r) =>
+                  r.id === rep.assetRecordId &&
+                  ['', 'au-0000', 'au-00000'].includes(r.rebuildable.trim().toLowerCase())
+              )
+            : undefined;
+          const emptySlot =
+            exactEmptySlot ||
+            targetList.find((r) => ['', 'au-0000', 'au-00000'].includes(r.rebuildable.trim().toLowerCase()));
+
+          if (emptySlot) {
+            assetUpdateStmts.push(
+              db
+                .prepare("UPDATE assets SET rebuildable = ?, description = COALESCE(NULLIF(description, ''), ?) WHERE id = ?")
+                .bind(partCode, partDesc, emptySlot.id)
+            );
+            replacedAssets.push({
+              id: emptySlot.id,
+              asset: emptySlot.asset,
+              oldRebuildable: emptySlot.rebuildable,
+              newRebuildable: partCode,
+              newAssetId: emptySlot.asset,
+              warehouseAssetId: warehouseSrcId,
+              newDescription: partDesc,
+            });
+          } else {
+            const tpl = targetList[0];
+            const newAsmId = `asm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+            assetUpdateStmts.push(
+              db
+                .prepare(
+                  'INSERT OR IGNORE INTO assets (id, asset, asset_short, rebuildable, description, supervision, unit, imported_from_excel, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)'
+                )
+                .bind(
+                  newAsmId,
+                  tpl?.asset || targetEqAsset,
+                  tpl?.asset_short || targetEqAsset,
+                  partCode,
+                  tpl?.description || partDesc,
+                  tpl?.supervision || '',
+                  tpl?.unit || '',
+                  now
+                )
+            );
+            replacedAssets.push({
+              id: newAsmId,
+              asset: tpl?.asset || targetEqAsset,
+              oldRebuildable: 'AU-0000',
+              newRebuildable: partCode,
+              newAssetId: tpl?.asset || targetEqAsset,
+              warehouseAssetId: warehouseSrcId,
+              newDescription: tpl?.description || partDesc,
+            });
+          }
+        }
+        continue;
+      }
+
       // ۱. به‌روزرسانی/حذف ردیف مبدا: در دمونتاژ یا انتقال به Asset جدید، محل قبلی خالی (AU-0000) یا از انبارک حذف می‌شود
       if (isDisassembly) {
         for (const row of sourceRows) {

@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.17';
+var APP_VERSION = '3.3.18';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -1461,6 +1461,311 @@ function selectWarehouseFromPicker(unitName) {
   }
 }
 
+// ============================================================
+// ماژول انتخاب قطعه از انبارک بخش برای فعالیت «مونتاژ تجهیزات»
+// ============================================================
+window._activeAssemblySelection = null;
+window._assemblyPickerScope = null;
+window._assemblyPickerSelectedWh = '';
+window._assemblyPickerStock = [];
+
+function isEmptyRebuildableSlotValue(val) {
+  const up = String(val || '').trim().toUpperCase();
+  return up === '' || up === 'AU-0000' || up === 'AU-00000';
+}
+
+function clearAssemblySelection() {
+  window._activeAssemblySelection = null;
+  const inp = document.getElementById('assemblyRebuildableInput');
+  if (inp) inp.value = '';
+  const badge = document.getElementById('assemblyWarehouseBadge');
+  if (badge) {
+    badge.className = 'text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700';
+    badge.textContent = 'انبارک انتخاب نشده';
+  }
+}
+
+function renderAssemblyWarehouseStockList() {
+  const container = document.getElementById('assemblyWarehouseListContainer');
+  if (!container) return;
+
+  const allStock = Array.isArray(window._assemblyPickerStock) ? window._assemblyPickerStock : [];
+  const selectedWh = String(window._assemblyPickerSelectedWh || '').trim().toUpperCase();
+  const searchInp = document.getElementById('assemblyWarehouseSearchInput');
+  const q = normalizeEntityKey(searchInp ? searchInp.value : '');
+
+  const filtered = allStock.filter((item) => {
+    if (selectedWh && String(item.warehouseAssetId || '').trim().toUpperCase() !== selectedWh) {
+      return false;
+    }
+    if (!q) return true;
+    const hay = normalizeEntityKey(
+      `${item.rebuildable || ''} ${item.description || ''} ${item.warehouseAssetId || ''} ${item.warehouseUnit || ''} ${item.warehouseSupervision || ''}`
+    );
+    return hay.includes(q);
+  });
+
+  if (allStock.length === 0) {
+    const scope = window._assemblyPickerScope;
+    const hasAnyWh = scope && Array.isArray(scope.units) && scope.units.some((u) => String(u.warehouseAssetId || '').trim());
+    container.innerHTML = `
+      <div class="p-5 rounded-xl bg-slate-950/75 border border-dashed border-slate-700 text-center space-y-1.5">
+        <p class="text-xs font-extrabold text-amber-300">هیچ قطعه‌ای در موجودی انبارک‌های مجاز یافت نشد</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          ${hasAnyWh
+            ? 'در حال حاضر هیچ Rebuildable ID فعالی در انبارک‌های تحت دسترسی شما موجود نیست.'
+            : 'برای واحدهای تحت دسترسی شما هنوز Asset ID انبارک در پنل مدیران تعریف نشده است.'}
+        </p>
+      </div>
+    `;
+    return;
+  }
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div class="p-4 rounded-xl bg-slate-950/75 border border-slate-800 text-center text-xs text-slate-400">
+        قطعه‌ای مطابق با فیلتر انبارک یا عبارت جستجو یافت نشد.
+      </div>
+    `;
+    return;
+  }
+
+  const activeSel = window._activeAssemblySelection;
+  container.innerHTML = filtered.map((item, idx) => {
+    const isSelected = Boolean(
+      activeSel &&
+      String(activeSel.warehouseAssetId || '').trim().toUpperCase() === String(item.warehouseAssetId || '').trim().toUpperCase() &&
+      String(activeSel.rebuildable || '').trim().toUpperCase() === String(item.rebuildable || '').trim().toUpperCase()
+    );
+    return `
+      <button type="button"
+        data-asm-idx="${idx}"
+        data-wh="${escapeHtml(item.warehouseAssetId)}"
+        data-reb="${escapeHtml(item.rebuildable)}"
+        data-desc="${escapeHtml(item.description || '')}"
+        data-unit="${escapeHtml(item.warehouseUnit || '')}"
+        data-sup="${escapeHtml(item.warehouseSupervision || '')}"
+        data-rec="${escapeHtml(item.recordId || '')}"
+        class="assembly-wh-item w-full text-right p-3 rounded-xl border ${isSelected ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/50' : 'border-slate-700/80 bg-slate-950/80 hover:border-cyan-400/70 hover:bg-slate-800/75'} transition flex items-start justify-between gap-3 cursor-pointer">
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-mono text-xs sm:text-sm font-black text-cyan-300" dir="ltr">${escapeHtml(item.rebuildable)}</span>
+            ${isSelected ? '<span class="text-[10px] font-bold text-emerald-300">✓ انتخاب‌شده</span>' : ''}
+          </div>
+          <div class="text-[11px] sm:text-xs text-slate-300 leading-relaxed break-words">${item.description ? escapeHtml(item.description) : '<span class="opacity-60">بدون توضیحات</span>'}</div>
+          <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+            ${item.warehouseUnit ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700 font-bold">واحد: ${escapeHtml(item.warehouseUnit)}</span>` : ''}
+            ${item.warehouseSupervision ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-900 text-slate-400 border border-slate-700">${escapeHtml(item.warehouseSupervision)}</span>` : ''}
+          </div>
+        </div>
+        <div class="shrink-0 flex flex-col items-end gap-1">
+          <span class="font-mono text-[11px] font-black px-2 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40" dir="ltr">${escapeHtml(item.warehouseAssetId)}</span>
+          <span class="text-[10px] text-emerald-300 font-bold">موجود</span>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  if (!container.dataset.boundClick) {
+    container.addEventListener('click', (e) => {
+      const btn = e.target.closest('.assembly-wh-item');
+      if (!btn) return;
+      selectAssemblyWarehouseItem(
+        btn.getAttribute('data-wh') || '',
+        btn.getAttribute('data-reb') || '',
+        btn.getAttribute('data-desc') || '',
+        btn.getAttribute('data-unit') || '',
+        btn.getAttribute('data-sup') || '',
+        btn.getAttribute('data-rec') || ''
+      );
+    });
+    container.dataset.boundClick = '1';
+  }
+}
+
+function onAssemblyWarehouseFilterChange() {
+  const sel = document.getElementById('assemblyWarehouseFilterSelect');
+  window._assemblyPickerSelectedWh = sel ? String(sel.value || '').trim() : '';
+  renderAssemblyWarehouseStockList();
+}
+
+function filterAssemblyWarehouseList() {
+  renderAssemblyWarehouseStockList();
+}
+
+function selectAssemblyWarehouseItem(whAssetId, rebCode, desc = '', unitName = '', supName = '', recId = '') {
+  const scope = getWarehouseTransferAccessScope();
+  if (scope.mode === 'missing_operator' || scope.mode === 'missing_unit') {
+    showToast('⚠️ لطفاً ابتدا مشخصات و واحد خدمتی مجری را ثبت فرمایید.', 'warning');
+    return;
+  }
+
+  const whNorm = String(whAssetId || '').trim().toUpperCase();
+  const allowedUnits = (scope.units || []).filter((u) => String(u.warehouseAssetId || '').trim());
+  const matchedUnit = allowedUnits.find((u) => String(u.warehouseAssetId || '').trim().toUpperCase() === whNorm);
+
+  if (!matchedUnit) {
+    showToast('⛔ دسترسی غیرمجاز: شما مجاز به انتخاب قطعه از انبارک سایر بخش‌ها نیستید.', 'error');
+    return;
+  }
+
+  const finalWhId = String(matchedUnit.warehouseAssetId || whAssetId).trim();
+  const finalUnit = String(matchedUnit.name || unitName || '').trim();
+  const finalSup = String(matchedUnit.supervision || supName || '').trim();
+  const cleanReb = String(rebCode || '').trim();
+  const cleanDesc = String(desc || '').trim();
+
+  if (!cleanReb || isEmptyRebuildableSlotValue(cleanReb)) {
+    showToast('⚠️ کد Rebuildable انتخاب‌شده نامعتبر یا خالی است.', 'warning');
+    return;
+  }
+
+  window._activeAssemblySelection = {
+    warehouseAssetId: finalWhId,
+    rebuildable: cleanReb,
+    description: cleanDesc,
+    warehouseUnit: finalUnit,
+    warehouseSupervision: finalSup,
+    warehouseRecordId: String(recId || '').trim(),
+  };
+
+  const inp = document.getElementById('assemblyRebuildableInput');
+  if (inp) {
+    inp.value = cleanDesc ? `${cleanReb} - ${cleanDesc}` : cleanReb;
+  }
+
+  const badge = document.getElementById('assemblyWarehouseBadge');
+  if (badge) {
+    badge.className = 'text-[10px] font-mono font-bold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-500/40';
+    badge.textContent = finalUnit ? `انبارک: ${finalWhId} (${finalUnit})` : `انبارک: ${finalWhId}`;
+  }
+
+  if (typeof closeModal === 'function') {
+    closeModal('assemblyWarehousePickerModal');
+  }
+  showToast(`قطعه «${cleanReb}» از انبارک «${finalWhId}» جهت مونتاژ انتخاب شد.`, 'success');
+}
+
+async function openAssemblyWarehousePicker() {
+  const actVal = document.getElementById('activityTypeSelect')?.value || '';
+  if (actVal !== 'مونتاژ تجهیزات') return;
+
+  const scope = getWarehouseTransferAccessScope();
+  if (scope.mode === 'missing_operator' || scope.mode === 'missing_unit') {
+    showToast('⚠️ لطفاً ابتدا در بخش پرسنل، مشخصات و واحد خدمتی مجری را ثبت فرمایید.', 'warning');
+    if (typeof openModal === 'function') openModal('personnelModal');
+    return;
+  }
+
+  const allowedUnits = (scope.units || []).filter((u) => String(u.warehouseAssetId || '').trim());
+  if (scope.mode === 'unit' && allowedUnits.length === 0) {
+    showToast(`⚠️ برای واحد «${scope.unit || 'نامشخص'}» هنوز Asset ID انبارک در پنل مدیران ثبت نشده است.`, 'warning');
+    return;
+  }
+
+  window._assemblyPickerScope = { ...scope, units: allowedUnits };
+  window._assemblyPickerSelectedWh = scope.mode === 'unit' && allowedUnits[0] ? String(allowedUnits[0].warehouseAssetId).trim() : '';
+
+  const subtitleEl = document.getElementById('assemblyWarehousePickerSubtitle');
+  if (subtitleEl) {
+    if (scope.mode === 'all') {
+      subtitleEl.textContent = `${scope.roleLabel}: دسترسی به موجودی تمامی انبارک‌های بخش (${allowedUnits.length} انبارک)`;
+    } else if (scope.mode === 'supervision') {
+      subtitleEl.textContent = `${scope.roleLabel}: فقط موجودی انبارک‌های زیرمجموعه «${scope.supervision}» (${allowedUnits.length} انبارک)`;
+    } else {
+      const u = allowedUnits[0];
+      subtitleEl.textContent = `انبارک واحد «${u.name}» (${u.warehouseAssetId})`;
+    }
+  }
+
+  const filterWrap = document.getElementById('assemblyWarehouseFilterWrap');
+  const filterSel = document.getElementById('assemblyWarehouseFilterSelect');
+  if (filterWrap && filterSel) {
+    if (scope.mode === 'all' || scope.mode === 'supervision') {
+      filterSel.innerHTML =
+        `<option value="">همه انبارک‌های مجاز (${allowedUnits.length} انبارک)</option>` +
+        allowedUnits
+          .map((u) => {
+            const wh = String(u.warehouseAssetId).trim();
+            const label = `${wh} - ${u.name}${u.supervision ? ` (${u.supervision})` : ''}`;
+            return `<option value="${escapeHtml(wh)}">${escapeHtml(label)}</option>`;
+          })
+          .join('');
+      filterSel.value = '';
+      filterWrap.classList.remove('hidden');
+    } else {
+      filterWrap.classList.add('hidden');
+    }
+  }
+
+  const searchInp = document.getElementById('assemblyWarehouseSearchInput');
+  if (searchInp) searchInp.value = '';
+
+  const container = document.getElementById('assemblyWarehouseListContainer');
+  if (container) {
+    container.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">در حال بارگذاری موجودی انبارک‌ها...</div>';
+  }
+
+  if (typeof openModal === 'function') {
+    openModal('assemblyWarehousePickerModal');
+  }
+
+  const allowedByWh = new Map();
+  allowedUnits.forEach((u) => {
+    const wh = String(u.warehouseAssetId || '').trim();
+    if (wh) allowedByWh.set(wh.toUpperCase(), u);
+  });
+
+  try {
+    const allRecords = typeof getOrFetchAllAssetRebuildables === 'function'
+      ? await getOrFetchAllAssetRebuildables(false)
+      : (Array.isArray(window.AppState?.assetRecords) ? window.AppState.assetRecords : []);
+
+    const stock = [];
+    const seen = new Set();
+    (allRecords || []).forEach((r) => {
+      const reb = String(r?.rebuildable || '').trim();
+      if (!reb || isEmptyRebuildableSlotValue(reb)) return;
+
+      const aFullUp = String(r?.asset || '').trim().toUpperCase();
+      const aShortUp = String(r?.assetShort || '').trim().toUpperCase();
+      const matchedUnit = allowedByWh.get(aFullUp) || allowedByWh.get(aShortUp);
+      if (!matchedUnit) return;
+
+      const whId = String(matchedUnit.warehouseAssetId).trim();
+      const dedupKey = `${whId.toUpperCase()}||${reb.toUpperCase()}`;
+      if (seen.has(dedupKey)) return;
+      seen.add(dedupKey);
+
+      stock.push({
+        warehouseAssetId: whId,
+        warehouseUnit: String(matchedUnit.name || r.unit || '').trim(),
+        warehouseSupervision: String(matchedUnit.supervision || r.supervision || '').trim(),
+        rebuildable: reb,
+        description: String(r?.description || '').trim(),
+        recordId: String(r?.id || '').trim(),
+      });
+    });
+
+    stock.sort((a, b) => {
+      const whCmp = a.warehouseAssetId.localeCompare(b.warehouseAssetId, 'en');
+      if (whCmp !== 0) return whCmp;
+      return a.rebuildable.localeCompare(b.rebuildable, 'en');
+    });
+
+    window._assemblyPickerStock = stock;
+    renderAssemblyWarehouseStockList();
+  } catch (err) {
+    console.warn('openAssemblyWarehousePicker error:', err);
+    window._assemblyPickerStock = [];
+    renderAssemblyWarehouseStockList();
+  }
+
+  setTimeout(() => {
+    if (searchInp) searchInp.focus();
+  }, 80);
+}
+
 function applyTransferPreset(presetKey) {
   const select = document.getElementById('activityTypeSelect');
   const actVal = select ? select.value : '';
@@ -1522,11 +1827,45 @@ function collectRebuildableReplacements(activities, defaultAsett, defaultRebuild
   (activities || []).forEach((act) => {
     const actType = String((act && act.type) || '').trim();
     const isDisassembly = actType.includes('دمونتاژ');
+    const isAssembly = actType.includes('مونتاژ') && !isDisassembly;
     const c = (act && act.conditionalFields) || {};
     const rawNewAsset = String(c.newAssetId || '').trim();
     const rawNewReb = String(c.newRebuildable || '').trim();
-    let transferredToWarehouse = !!c.transferredToWarehouse;
+    let transferredToWarehouse = !isAssembly && Boolean(c.transferredToWarehouse);
     let warehouseAssetId = String(c.warehouseAssetId || '').trim();
+
+    if (isAssembly && warehouseAssetId) {
+      const rebCode = String(c.rebuildable || c.oldRebuildable || act.rebuildable || '').trim();
+      const assetName = String(c.asset || act.asett || defaultAsett || '').trim();
+      const assetRecordId = String(c.assetRecordId || '').trim();
+      if (!rebCode || !assetName) return;
+
+      const matchedWhUnit = units.find((u) => String(u.warehouseAssetId || '').trim().toUpperCase() === warehouseAssetId.toUpperCase());
+      const warehouseUnit = String(c.warehouseUnit || matchedWhUnit?.name || '').trim();
+      const warehouseSupervision = String(c.warehouseSupervision || matchedWhUnit?.supervision || '').trim();
+      const oldDescription = String(c.oldRebuildableDesc || act.rebuildableDesc || '').trim();
+      const key = `asm|${assetRecordId}|${assetName.toLowerCase()}|${rebCode.toLowerCase()}|${warehouseAssetId.toLowerCase()}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+
+      replacements.push({
+        actionType: actType,
+        assetRecordId,
+        asset: assetName,
+        rebuildable: rebCode,
+        oldRebuildable: rebCode,
+        oldDescription,
+        newAssetId: assetName,
+        newRebuildable: '',
+        transferredToWarehouse: false,
+        warehouseAssetId,
+        warehouseUnit,
+        warehouseSupervision,
+        warehouseRecordId: String(c.warehouseRecordId || '').trim(),
+        newDescription: String(c.warehouseDescription || (warehouseUnit ? `انبارک ${warehouseUnit}` : 'انبارک بخش')).trim(),
+      });
+      return;
+    }
 
     if (!transferredToWarehouse && isDisassembly && ((rawNewAsset && isWarehouseAssetCodeClient(rawNewAsset)) || (rawNewReb && isWarehouseAssetCodeClient(rawNewReb)))) {
       transferredToWarehouse = true;
@@ -1591,7 +1930,62 @@ function applyLocalAssetReplacements(replacements) {
   if (Array.isArray(window.AppState.assetRecords)) {
     replacements.forEach((rep) => {
       const actionType = String(rep.actionType || '').trim();
+      const partCode = String(rep.rebuildable || rep.oldRebuildable || '').trim();
+      const partNorm = norm(partCode);
+      const recId = String(rep.assetRecordId || '').trim();
+      let srcDesc = String(rep.oldDescription || '').trim();
       const isDisassembly = actionType.includes('دمونتاژ') || !!rep.transferredToWarehouse;
+      const isAssembly = actionType.includes('مونتاژ') && !isDisassembly;
+      const warehouseSrcId = String(rep.warehouseAssetId || '').trim();
+
+      if (isAssembly && warehouseSrcId && partCode) {
+        const whNorm = norm(warehouseSrcId);
+        const beforeLen = window.AppState.assetRecords.length;
+        window.AppState.assetRecords = window.AppState.assetRecords.filter((item) => {
+          const isChosenWh = norm(item.asset) === whNorm || (item.assetShort && norm(item.assetShort) === whNorm);
+          const isTargetSlotId = recId && String(item.id) === recId;
+          if (!isTargetSlotId && isChosenWh && norm(item.rebuildable) === partNorm) {
+            return false;
+          }
+          return true;
+        });
+        if (window.AppState.assetRecords.length !== beforeLen) {
+          changed += beforeLen - window.AppState.assetRecords.length;
+        }
+
+        const targetEqAsset = String(rep.asset || '').trim();
+        if (targetEqAsset) {
+          const targetNormEq = norm(targetEqAsset);
+          const targetRows = window.AppState.assetRecords.filter(
+            (a) => norm(a.asset) === targetNormEq || (a.assetShort && norm(a.assetShort) === targetNormEq)
+          );
+          const exactEmptySlot = recId
+            ? targetRows.find((a) => String(a.id) === recId && ['', 'au-0000', 'au-00000'].includes(norm(a.rebuildable)))
+            : null;
+          const emptySlot = exactEmptySlot || targetRows.find((a) => ['', 'au-0000', 'au-00000'].includes(norm(a.rebuildable)));
+          if (emptySlot) {
+            emptySlot.rebuildable = partCode;
+            if (!emptySlot.description && srcDesc) emptySlot.description = srcDesc;
+            changed += 1;
+          } else {
+            const tpl = targetRows[0];
+            window.AppState.assetRecords.unshift({
+              id: `asm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+              asset: tpl?.asset || targetEqAsset,
+              assetShort: tpl?.assetShort || targetEqAsset,
+              rebuildable: partCode,
+              description: tpl?.description || srcDesc || 'قطعه مونتاژشده',
+              supervision: tpl?.supervision || '',
+              unit: tpl?.unit || '',
+              importedFromExcel: false,
+              createdAt: new Date().toISOString()
+            });
+            changed += 1;
+          }
+        }
+        return;
+      }
+
       const rawNewAsset = String(rep.newAssetId || '').trim();
       const rawNewReb = String(rep.newRebuildable || '').trim();
       let transferred = !!rep.transferredToWarehouse;
@@ -1609,16 +2003,12 @@ function applyLocalAssetReplacements(replacements) {
       }
 
       const targetAsset = warehouseAssetId || rawNewAsset || (!['AU-0000', 'AU-00000', ''].includes(rawNewReb.toUpperCase()) ? rawNewReb : '');
-      const partCode = String(rep.rebuildable || rep.oldRebuildable || '').trim();
       if (!isDisassembly && !targetAsset) return;
       if (isDisassembly && !partCode && !rep.asset && !rep.assetRecordId) return;
 
-      const recId = String(rep.assetRecordId || '').trim();
       const assetNorm = norm(rep.asset);
-      const partNorm = norm(partCode);
       const targetNorm = norm(targetAsset);
 
-      let srcDesc = String(rep.oldDescription || '').trim();
       let srcSup = '';
       let srcUnit = '';
       let matchedSourceAsset = '';
@@ -1748,6 +2138,44 @@ function applyLocalAssetReplacements(replacements) {
   return changed;
 }
 
+function refreshRebuildableOptionsForActivity() {
+  const select = document.getElementById('rebuildableSelect');
+  if (!select) return;
+  const realOptions = Array.from(select.options).filter((o) => (o.value || '').trim() !== '');
+  if (realOptions.length === 0) return;
+
+  const isAssemblyActive = document.getElementById('activityTypeSelect')?.value === 'مونتاژ تجهیزات';
+  let firstEnabledOpt = null;
+  realOptions.forEach((opt) => {
+    const val = String(opt.value || '').trim();
+    const desc = String(opt.getAttribute('data-desc') || '').trim();
+    const isEmpty = isEmptyRebuildableSlotValue(val);
+    const shouldDisable = isAssemblyActive && !isEmpty;
+    opt.disabled = shouldDisable;
+    const baseLabel = desc ? `${val} - ${desc}` : val;
+    opt.textContent = shouldDisable ? `${baseLabel} (پر - غیرقابل مونتاژ)` : baseLabel;
+    if (!shouldDisable && !firstEnabledOpt) {
+      firstEnabledOpt = opt;
+    }
+  });
+
+  const currentOpt = select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+  if (currentOpt && currentOpt.disabled) {
+    select.value = firstEnabledOpt ? firstEnabledOpt.value : '';
+  } else if (!select.value && firstEnabledOpt) {
+    select.value = firstEnabledOpt.value;
+  }
+
+  const badge = document.getElementById('rebuildableStatusBadge');
+  if (isAssemblyActive && !firstEnabledOpt && badge) {
+    badge.className = 'text-[10px] text-amber-300 font-bold bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
+    badge.textContent = `⚠️ هیچ اسلات خالی (AU-0000) برای مونتاژ در این تجهیز یافت نشد (${realOptions.length} قطعه نمایش داده شد)`;
+  }
+
+  renderRebuildableDropdownList();
+  handleRebuildableSelectChange(select);
+}
+
 function handleActivityChange() {
   const select = document.getElementById('activityTypeSelect');
   const val = select ? select.value : '';
@@ -1757,6 +2185,7 @@ function handleActivityChange() {
   const footageGroup = document.getElementById('footageGroup');
   const customGroup = document.getElementById('customActivityGroup');
   const newRebuildableGroup = document.getElementById('newRebuildableGroup');
+  const assemblyRebuildableGroup = document.getElementById('assemblyRebuildableGroup');
   const transferButtons = document.getElementById('disassemblyTransferButtons');
   const newRebInput = document.getElementById('newRebuildableInput');
 
@@ -1765,6 +2194,7 @@ function handleActivityChange() {
   if (footageGroup) footageGroup.classList.add('hidden');
   if (customGroup) customGroup.classList.add('hidden');
   if (newRebuildableGroup) newRebuildableGroup.classList.add('hidden');
+  if (assemblyRebuildableGroup) assemblyRebuildableGroup.classList.add('hidden');
   if (transferButtons) transferButtons.classList.add('hidden');
 
   const equipInput = document.getElementById('equipmentIdInput');
@@ -1779,22 +2209,23 @@ function handleActivityChange() {
   if (footage) footage.required = false;
   if (customInput) customInput.required = false;
 
-  if (val === 'مونتاژ تجهیزات' || val === 'دمونتاژ تجهیزات') {
-    // طبق درخواست کاربر فیلد شماره شناسایی تجهیز برای این فعالیت‌ها حذف گردید
-    if (equipIdGroup) equipIdGroup.classList.add('hidden');
-    if (equipInput) equipInput.required = false;
+  if (val === 'دمونتاژ تجهیزات') {
+    clearAssemblySelection();
     if (newRebuildableGroup) {
       newRebuildableGroup.classList.remove('hidden');
       updateNewRebuildableOldHint();
     }
-    if (val === 'دمونتاژ تجهیزات') {
-      if (transferButtons) transferButtons.classList.remove('hidden');
-    } else {
-      if (window._warehouseTransferActive || window._activeTransferPreset) {
-        clearWarehouseTransfer(true);
-      }
+    if (transferButtons) transferButtons.classList.remove('hidden');
+  } else if (val === 'مونتاژ تجهیزات') {
+    if (assemblyRebuildableGroup) {
+      assemblyRebuildableGroup.classList.remove('hidden');
     }
+    if (window._warehouseTransferActive || window._activeTransferPreset) {
+      clearWarehouseTransfer(true);
+    }
+    if (newRebInput) newRebInput.value = '';
   } else {
+    clearAssemblySelection();
     clearWarehouseTransfer(true);
     if (newRebInput) newRebInput.value = '';
     if (
@@ -1825,6 +2256,8 @@ function handleActivityChange() {
       }
     }
   }
+
+  refreshRebuildableOptionsForActivity();
 }
 
 function addSelectedActivity() {
@@ -1881,9 +2314,50 @@ function addSelectedActivity() {
   }
   const resolvedActivityAsett = selectedFullAsset || (document.getElementById('asettInput')?.value.trim() || '');
 
+  let effectiveRebuildable = rebuildableVal;
+  let effectiveRebuildableDesc = rebuildableDesc;
   const conditionalFields = {};
 
-  if (val === 'مونتاژ تجهیزات' || val === 'دمونتاژ تجهیزات') {
+  if (val === 'مونتاژ تجهیزات') {
+    if (!isEmptyRebuildableSlotValue(rebuildableVal)) {
+      showToast('⚠️ در فعالیت مونتاژ تجهیزات، برای ASSET ID محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.', 'error');
+      return;
+    }
+
+    const asmSel = window._activeAssemblySelection;
+    if (!asmSel || !asmSel.rebuildable || !asmSel.warehouseAssetId) {
+      showToast('⚠️ لطفاً قطعه قابل بازسازی (Rebuildable ID) را از موجودی انبارک بخش انتخاب فرمایید.', 'warning');
+      openAssemblyWarehousePicker();
+      return;
+    }
+
+    const selElMeta = document.getElementById('rebuildableSelect');
+    const selOptMeta = selElMeta && selElMeta.selectedIndex >= 0 ? selElMeta.options[selElMeta.selectedIndex] : null;
+    const assetRecordId = selOptMeta ? (selOptMeta.getAttribute('data-id') || '').trim() : '';
+    const assetFromOpt = selOptMeta ? (selOptMeta.getAttribute('data-asset') || '').trim() : '';
+    const asettInputVal = (document.getElementById('asettInput')?.value || '').trim();
+    const resolvedFieldAsset = assetFromOpt || asettInputVal;
+
+    const whDesc = asmSel.warehouseUnit ? `انبارک ${asmSel.warehouseUnit}` : 'انبارک بخش';
+    conditionalFields.actionType = 'مونتاژ تجهیزات';
+    conditionalFields.asset = resolvedFieldAsset;
+    if (assetRecordId) conditionalFields.assetRecordId = assetRecordId;
+    conditionalFields.slotRebuildable = rebuildableVal;
+    conditionalFields.rebuildable = asmSel.rebuildable;
+    conditionalFields.oldRebuildable = asmSel.rebuildable;
+    if (asmSel.description) conditionalFields.oldRebuildableDesc = asmSel.description;
+    conditionalFields.newAssetId = resolvedFieldAsset;
+    conditionalFields.newRebuildable = '';
+    conditionalFields.transferredToWarehouse = false;
+    conditionalFields.warehouseAssetId = asmSel.warehouseAssetId;
+    if (asmSel.warehouseUnit) conditionalFields.warehouseUnit = asmSel.warehouseUnit;
+    if (asmSel.warehouseSupervision) conditionalFields.warehouseSupervision = asmSel.warehouseSupervision;
+    if (asmSel.warehouseRecordId) conditionalFields.warehouseRecordId = asmSel.warehouseRecordId;
+    conditionalFields.warehouseDescription = whDesc;
+
+    effectiveRebuildable = asmSel.rebuildable;
+    effectiveRebuildableDesc = asmSel.description || rebuildableDesc;
+  } else if (val === 'دمونتاژ تجهیزات') {
     const newAssetVal = (document.getElementById('newRebuildableInput')?.value || '').trim();
     if (rebuildableDesc) {
       conditionalFields.oldRebuildableDesc = rebuildableDesc;
@@ -1906,12 +2380,9 @@ function addSelectedActivity() {
       const newAssetUpper = newAssetVal.toUpperCase();
       const matchedUnitByWh = allUnits.find((u) => String(u.warehouseAssetId || '').trim().toUpperCase() === newAssetUpper);
       const isQuickTransfer = (
-        val === 'دمونتاژ تجهیزات' &&
-        (
-          (activePreset && newAssetUpper === String(activePreset.code || '').toUpperCase()) ||
-          Boolean(matchedUnitByWh) ||
-          newAssetUpper.startsWith('WH-')
-        )
+        (activePreset && newAssetUpper === String(activePreset.code || '').toUpperCase()) ||
+        Boolean(matchedUnitByWh) ||
+        newAssetUpper.startsWith('WH-')
       );
 
       if (isQuickTransfer) {
@@ -1940,15 +2411,13 @@ function addSelectedActivity() {
         if (whSup) conditionalFields.warehouseSupervision = whSup;
       } else {
         conditionalFields.newAssetId = newAssetVal;
-        if (val === 'دمونتاژ تجهیزات') {
-          conditionalFields.newRebuildable = 'AU-0000';
-        }
+        conditionalFields.newRebuildable = 'AU-0000';
         const matchedTargetDesc = findAssetDescriptionByAsett(newAssetVal);
         if (matchedTargetDesc) {
           conditionalFields.newAssetDesc = matchedTargetDesc;
         }
       }
-    } else if (val === 'دمونتاژ تجهیزات') {
+    } else {
       // دمونتاژ بدون تعیین ASSET ID مقصد -> خالی شدن محل تجهیز با کد AU-0000
       conditionalFields.newRebuildable = 'AU-0000';
     }
@@ -1984,7 +2453,7 @@ function addSelectedActivity() {
 
   // بررسی تکراری نبودن دقیق با در نظر گرفتن نوع و قطعه بازسازی
   const isDuplicate = window.AppState.addedActivities.some(
-    (a) => a.type === val && a.rebuildable === rebuildableVal && JSON.stringify(a.conditionalFields) === JSON.stringify(conditionalFields)
+    (a) => a.type === val && a.rebuildable === effectiveRebuildable && JSON.stringify(a.conditionalFields) === JSON.stringify(conditionalFields)
   );
   if (isDuplicate) {
     showToast('این فعالیت با همین مشخصات و قطعه قبلاً اضافه شده است', 'warning');
@@ -2056,8 +2525,8 @@ function addSelectedActivity() {
   const activityItem = {
     id: Date.now() + Math.random().toString(36).substring(2, 6),
     type: val,
-    rebuildable: rebuildableVal,
-    rebuildableDesc: rebuildableDesc,
+    rebuildable: effectiveRebuildable,
+    rebuildableDesc: effectiveRebuildableDesc,
     asett: resolvedActivityAsett,
     conditionalFields,
     durationHours: actHours,
@@ -2084,6 +2553,7 @@ function addSelectedActivity() {
   const footageInput = document.getElementById('footageInput');
   if (footageInput) footageInput.value = '';
   clearWarehouseTransfer(true);
+  clearAssemblySelection();
 
   resetPendingActivityStopwatch();
   switchPendingTimeTab('manual');
@@ -2100,7 +2570,7 @@ function addSelectedActivity() {
   handleActivityChange();
   recalculateTotalActivitiesDuration();
   renderAddedActivitiesList();
-  showToast(`فعالیت «${val}» برای قطعه «${rebuildableVal}» با موفقیت افزوده شد.`, 'success');
+  showToast(`فعالیت «${val}» برای قطعه «${effectiveRebuildable}» با موفقیت افزوده شد.`, 'success');
 }
 
 function removeAddedActivity(id) {
@@ -2150,7 +2620,13 @@ function renderAddedActivitiesList() {
         detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-950/70 border border-blue-600/50 text-[11px] font-bold text-blue-300 font-mono">مرجع: ${escapeHtml(act.conditionalFields.referenceTool)}</span>`;
       }
       if (act.conditionalFields.newAssetId || act.conditionalFields.newRebuildable || act.conditionalFields.warehouseAssetId) {
-        if (act.conditionalFields.transferredToWarehouse) {
+        const isAsmAct = String(act.type || '').includes('مونتاژ') && !String(act.type || '').includes('دمونتاژ');
+        if (isAsmAct && act.conditionalFields.warehouseAssetId && !act.conditionalFields.transferredToWarehouse) {
+          const whDesc = act.conditionalFields.warehouseDescription || 'انبارک بخش';
+          const whCodeDisplay = act.conditionalFields.warehouseAssetId;
+          const targetEquipDisplay = act.conditionalFields.asset || act.asett || '';
+          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-950/80 border border-cyan-500/60 text-[11px] font-bold text-cyan-200 max-w-full break-words whitespace-normal">کسر از انبارک <span class="font-mono text-amber-300">${escapeHtml(whCodeDisplay)}</span> (${escapeHtml(whDesc)}) ← مونتاژ${targetEquipDisplay ? ` در <span class="font-mono text-emerald-300">${escapeHtml(targetEquipDisplay)}</span>` : ''}</span>`;
+        } else if (act.conditionalFields.transferredToWarehouse) {
           const whDesc = act.conditionalFields.warehouseDescription || 'انبارک قسمت';
           const trLabel = act.conditionalFields.transferLabel || 'انتقال به انبارک بخش';
           const whCodeDisplay = act.conditionalFields.warehouseAssetId || act.conditionalFields.newAssetId || act.conditionalFields.newRebuildable;
@@ -3882,6 +4358,11 @@ async function handleRebuildableQrCodeDetected(cleanCode) {
 
   // ۲. در صورت تطبیق در گزینه‌های فعلی، سریعاً انتخاب و جزئیات به‌روزرسانی شود
   if (matchedOption && select) {
+    const isAssemblyActive = document.getElementById('activityTypeSelect')?.value === 'مونتاژ تجهیزات';
+    if (isAssemblyActive && (matchedOption.disabled || !isEmptyRebuildableSlotValue(matchedOption.value))) {
+      showToast('⚠️ در فعالیت مونتاژ، برای تجهیز محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.', 'warning');
+      return;
+    }
     select.value = matchedOption.value;
     handleRebuildableSelectChange(select);
     renderRebuildableDropdownList();
@@ -4456,7 +4937,9 @@ async function syncRebuildablesForAsett(asettVal) {
         }
       });
 
+      const isAssemblyActive = document.getElementById('activityTypeSelect')?.value === 'مونتاژ تجهیزات';
       let optionsHtml = '';
+      let firstEnabledVal = '';
       uniqueRebuildables.forEach((m, idx) => {
         const desc = (m.description || '').trim();
         const unitLabel = [m.supervision, m.unit].filter(Boolean).join(' - ');
@@ -4464,12 +4947,19 @@ async function syncRebuildablesForAsett(asettVal) {
         const recId = String(m.id || '').trim();
         const assetVal = String(m.asset || matchedRecords[0]?.asset || asett).trim();
         const assetShortVal = getAssetDisplayShort(m) || assetVal;
+        const isAu0000 = isEmptyRebuildableSlotValue(idVal);
+        const isDisabled = isAssemblyActive && !isAu0000;
+        if (!isDisabled && !firstEnabledVal) firstEnabledVal = idVal;
         const label = desc ? `${idVal} - ${desc}` : idVal;
-        optionsHtml += `<option value="${escapeHtml(idVal)}" data-id="${escapeHtml(recId)}" data-asset="${escapeHtml(assetVal)}" data-asset-short="${escapeHtml(assetShortVal)}" data-desc="${escapeHtml(desc)}" data-unit="${escapeHtml(unitLabel)}" data-idx="${idx}">${escapeHtml(label)}</option>`;
+        optionsHtml += `<option value="${escapeHtml(idVal)}" ${isDisabled ? 'disabled' : ''} data-id="${escapeHtml(recId)}" data-asset="${escapeHtml(assetVal)}" data-asset-short="${escapeHtml(assetShortVal)}" data-desc="${escapeHtml(desc)}" data-unit="${escapeHtml(unitLabel)}" data-idx="${idx}">${escapeHtml(label)}${isDisabled ? ' (پر - غیرقابل مونتاژ)' : ''}</option>`;
       });
       select.innerHTML = optionsHtml;
 
-      select.selectedIndex = 0;
+      if (isAssemblyActive) {
+        select.value = firstEnabledVal || '';
+      } else {
+        select.selectedIndex = 0;
+      }
       renderRebuildableDropdownList();
       closeRebuildableDropdown();
       handleRebuildableSelectChange(select);
@@ -4478,8 +4968,13 @@ async function syncRebuildablesForAsett(asettVal) {
       const matchedShortNames = Array.from(new Set(matchedRecords.map(m => getAssetDisplayShort(m)).filter(Boolean)));
       const matchedAssetDisplay = matchedShortNames.join(' / ') || asett;
       if (badge) {
-        badge.className = 'text-[10px] text-emerald-300 font-bold bg-emerald-500/15 px-2.5 py-1 rounded-lg border border-emerald-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
-        badge.textContent = `✓ ${uniqueRebuildables.length} قطعه اختصاصی (${matchedAssetDisplay})`;
+        if (isAssemblyActive && !firstEnabledVal) {
+          badge.className = 'text-[10px] text-amber-300 font-bold bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
+          badge.textContent = `⚠️ هیچ اسلات خالی (AU-0000) برای مونتاژ یافت نشد (${uniqueRebuildables.length} قطعه)`;
+        } else {
+          badge.className = 'text-[10px] text-emerald-300 font-bold bg-emerald-500/15 px-2.5 py-1 rounded-lg border border-emerald-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
+          badge.textContent = `✓ ${uniqueRebuildables.length} قطعه اختصاصی (${matchedAssetDisplay})`;
+        }
       }
       if (feedback) {
         feedback.innerHTML = '';
@@ -4577,19 +5072,28 @@ function renderRebuildableDropdownList() {
   }
 
   const currentVal = (select.value || '').trim();
+  const isAssemblyActive = document.getElementById('activityTypeSelect')?.value === 'مونتاژ تجهیزات';
   let html = '';
   realOptions.forEach(opt => {
     const val = (opt.value || '').trim();
     const desc = (opt.getAttribute('data-desc') || '').trim();
-    const isSelected = val === currentVal;
+    const isOptDisabled = Boolean(opt.disabled) || (isAssemblyActive && !isEmptyRebuildableSlotValue(val));
+    const isSelected = !isOptDisabled && val === currentVal;
+    const isAuEmpty = isEmptyRebuildableSlotValue(val);
     html += `
       <button type="button"
         data-val="${escapeHtml(val)}"
+        data-disabled="${isOptDisabled ? 'true' : 'false'}"
         data-selected="${isSelected ? 'true' : 'false'}"
-        class="rebuildable-option-item w-full text-right px-3.5 py-2.5 hover:bg-slate-800/80 transition flex flex-col gap-1 cursor-pointer ${isSelected ? 'bg-cyan-950/60 border-r-2 border-r-cyan-400' : ''}">
+        ${isOptDisabled ? 'disabled' : ''}
+        class="rebuildable-option-item w-full text-right px-3.5 py-2.5 transition flex flex-col gap-1 ${isOptDisabled ? 'opacity-50 cursor-not-allowed bg-slate-900/50' : 'hover:bg-slate-800/80 cursor-pointer'} ${isSelected ? 'bg-cyan-950/60 border-r-2 border-r-cyan-400' : ''}">
         <div class="flex items-center justify-between gap-2 w-full">
-          <span class="rebuildable-opt-id font-mono font-extrabold text-xs sm:text-sm text-cyan-300 break-all">${escapeHtml(val)}</span>
-          <span class="rebuildable-opt-check text-[10px] font-bold text-emerald-400 shrink-0 ${isSelected ? '' : 'hidden'}">✓ انتخاب‌شده</span>
+          <span class="rebuildable-opt-id font-mono font-extrabold text-xs sm:text-sm ${isOptDisabled ? 'text-slate-400 line-through' : (isAssemblyActive && isAuEmpty ? 'text-emerald-300' : 'text-cyan-300')} break-all">${escapeHtml(val)}</span>
+          ${isOptDisabled
+            ? '<span class="text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.5 rounded-md shrink-0">پر - غیرقابل انتخاب</span>'
+            : (isAssemblyActive && isAuEmpty
+                ? `<span class="text-[10px] font-bold text-emerald-300 shrink-0">${isSelected ? '✓ انتخاب‌شده (خالی)' : 'قابل انتخاب (خالی)'}</span>`
+                : `<span class="rebuildable-opt-check text-[10px] font-bold text-emerald-400 shrink-0 ${isSelected ? '' : 'hidden'}">✓ انتخاب‌شده</span>`)}
         </div>
         <div class="rebuildable-opt-desc text-[11px] sm:text-xs text-slate-300 leading-relaxed break-words whitespace-normal w-full">${desc ? escapeHtml(desc) : '<span class="opacity-60">بدون توضیحات</span>'}</div>
       </button>
@@ -4601,6 +5105,10 @@ function renderRebuildableDropdownList() {
     listEl.addEventListener('click', (e) => {
       const btn = e.target.closest('.rebuildable-option-item');
       if (!btn) return;
+      if (btn.disabled || btn.getAttribute('data-disabled') === 'true') {
+        showToast('⚠️ در فعالیت مونتاژ، برای تجهیز محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.', 'warning');
+        return;
+      }
       const val = btn.getAttribute('data-val') || '';
       selectRebuildableOption(val);
     });
@@ -4646,6 +5154,12 @@ function toggleRebuildableDropdown(forceOpen) {
 function selectRebuildableOption(val) {
   const select = document.getElementById('rebuildableSelect');
   if (!select) return;
+  const isAssemblyActive = document.getElementById('activityTypeSelect')?.value === 'مونتاژ تجهیزات';
+  const isAu0000 = ['AU-0000', 'AU-00000', ''].includes(String(val || '').trim().toUpperCase());
+  if (isAssemblyActive && !isAu0000) {
+    showToast('⚠️ در فعالیت مونتاژ، برای تجهیز محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.', 'warning');
+    return;
+  }
   select.value = val;
   handleRebuildableSelectChange(select);
   closeRebuildableDropdown();
@@ -4969,7 +5483,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.17 called');
+  console.log('resetGraphForm v3.3.18 called');
   
   const safeSet = (id, val) => {
     try {
@@ -5017,6 +5531,7 @@ function resetGraphForm() {
   safeSet('footageInput', '');
   safeSet('newRebuildableInput', '');
   safeTry(() => clearWarehouseTransfer(true), 'clearWarehouseTransfer');
+  safeTry(clearAssemblySelection, 'clearAssemblySelection');
   safeSet('cameraFileInput', '');
 
   // ۲. پاکسازی منطق فعالیت‌ها و تصاویر
@@ -7274,8 +7789,8 @@ function getReportRowData(r, idx) {
     const legacyNonEmptyAsset = (!['AU-0000', 'AU-00000', ''].includes(legacyNewReb.toUpperCase())) ? legacyNewReb : '';
     const targetAsset = rawWhAsset || rawNewAsset || legacyNonEmptyAsset;
 
-    // در مونتاژ اگر ASSET ID جدید ثبت شده باشد، در سطر گزارش ASSET ID مقصد نهایی نمایش داده می‌شود
-    const primaryAsett = (isAssemblyOnly && targetAsset) ? targetAsset : lookupAsett;
+    // در مونتاژ از انبارک بخش، فیلد پایه تجهیز محل است (جزئیات دو سطر در buildExpandedReportRowsForRecord ساخته می‌شود)
+    const primaryAsett = (isAssemblyOnly && targetAsset && !rawWhAsset) ? targetAsset : lookupAsett;
     if (primaryAsett && primaryAsett !== '---') {
       pushAsettEntry(primaryAsett, [rebCode]);
     }
@@ -7371,7 +7886,7 @@ function getReportRowData(r, idx) {
       const legacyNewReb = String(rep.newRebuildable || '').trim();
       const repTarget = rawWhAsset || rawNewAsset || (!['AU-0000', 'AU-00000', ''].includes(legacyNewReb.toUpperCase()) ? legacyNewReb : '');
 
-      const displayTargetAsett = (isAsm && repTarget) ? repTarget : repAsett;
+      const displayTargetAsett = (isAsm && repTarget && !rawWhAsset) ? repTarget : repAsett;
       pushAsettEntry(displayTargetAsett, [repReb]);
       if (repTarget) {
         const resT = resolveFullAssetInfo(repTarget, [repReb]);
@@ -7562,6 +8077,29 @@ function buildExpandedReportRowsForRecord(r) {
     const rawNewReb = String(c.newRebuildable || '').trim();
     const rawWh = String(c.warehouseAssetId || '').trim();
     const isDisassembly = String(actType || '').includes('دمونتاژ') || String(r.activityType || '').includes('دمونتاژ');
+    const isAssembly = (String(actType || '').includes('مونتاژ') || String(r.activityType || '').includes('مونتاژ')) && !isDisassembly;
+
+    if (isAssembly && rawWh) {
+      const targetAsett = String(fallbackAsett || c.asset || r.asett || '').trim();
+      const assembledReb = String(c.rebuildable || c.oldRebuildable || fallbackReb || r.rebuildable || '').trim();
+      if (targetAsett && rawWh && assembledReb) {
+        const dedupKey = `asm|${targetAsett.toLowerCase()}|${assembledReb.toLowerCase()}|${rawWh.toLowerCase()}`;
+        if (!seenTransfers.has(dedupKey)) {
+          seenTransfers.add(dedupKey);
+          transfers.push({
+            isAssembly: true,
+            fieldAsettRaw: targetAsett,
+            fieldDescHint: String(fallbackDesc || c.rebuildableDesc || r.rebuildableDesc || '').trim(),
+            assembledReb,
+            whAssetId: rawWh,
+            whUnitHint: String(c.warehouseUnit || baseRow.unit || '').trim(),
+            whDescHint: String(c.warehouseDescription || '').trim(),
+          });
+        }
+      }
+      return;
+    }
+
     const candidateDest = rawWh || rawNewAsset || (!['AU-0000', ''].includes(rawNewReb.toUpperCase()) ? rawNewReb : '');
     const destUp = candidateDest.toUpperCase();
     const isWhDest = Boolean(candidateDest) && (isWarehouseAssetCodeClient(candidateDest) || destUp === 'AU-00000' || destUp === 'AU-0000100' || destUp === 'AU-0000200');
@@ -7584,6 +8122,7 @@ function buildExpandedReportRowsForRecord(r) {
     seenTransfers.add(dedupKey);
 
     transfers.push({
+      isAssembly: false,
       fieldAsettRaw,
       fieldDescHint: String(fallbackDesc || c.oldRebuildableDesc || c.rebuildableDesc || r.rebuildableDesc || '').trim(),
       disassembledReb,
@@ -7615,6 +8154,45 @@ function buildExpandedReportRowsForRecord(r) {
 
   const expanded = [];
   transfers.forEach((t) => {
+    if (t.isAssembly) {
+      const resolvedWh = resolveFullAssetInfo(t.whAssetId, []);
+      const whDisplay = resolvedWh.full && resolvedWh.full !== '---' ? resolvedWh.full : t.whAssetId;
+      const whShort = resolvedWh.short || t.whAssetId;
+      const whDesc = t.whDescHint || (t.whUnitHint ? `انبارک ${t.whUnitHint}` : 'انبارک بخش');
+
+      expanded.push({
+        ...baseRow,
+        asett: whDisplay,
+        asettEntries: [{ full: whDisplay, short: whShort }],
+        asettDesc: whDesc,
+        asettDescList: [whDesc],
+        asettWithDesc: `${whDisplay} - ${whDesc}`,
+        rebuildable: 'کسر از انبارک',
+        rebuildableEntries: [{ code: 'کسر از انبارک', desc: whDesc }],
+        rebuildableWithDesc: 'کسر از انبارک',
+        transferInfo: 'انتقال از انبارک بخش',
+      });
+
+      const resolvedField = resolveFullAssetInfo(t.fieldAsettRaw, [t.assembledReb]);
+      const fieldDisplay = resolvedField.full || t.fieldAsettRaw || '---';
+      const fieldDesc = findAssetDescriptionByAsett(fieldDisplay) || t.fieldDescHint || '';
+      const fieldDescList = fieldDesc ? [fieldDesc] : [];
+
+      expanded.push({
+        ...baseRow,
+        asett: fieldDisplay,
+        asettEntries: fieldDisplay && fieldDisplay !== '---' ? [{ full: fieldDisplay, short: resolvedField.short || '' }] : [],
+        asettDesc: fieldDesc,
+        asettDescList: fieldDescList,
+        asettWithDesc: fieldDesc ? `${fieldDisplay} - ${fieldDesc}` : fieldDisplay,
+        rebuildable: t.assembledReb,
+        rebuildableEntries: [{ code: t.assembledReb, desc: fieldDesc }],
+        rebuildableWithDesc: fieldDesc ? `${t.assembledReb} - ${fieldDesc}` : t.assembledReb,
+        transferInfo: 'مونتاژ تجهیز',
+      });
+      return;
+    }
+
     const resolvedField = resolveFullAssetInfo(t.fieldAsettRaw, [t.disassembledReb, 'AU-0000']);
     const fieldAsettDisplay = resolvedField.full || t.fieldAsettRaw || '---';
     const fieldDesc =
@@ -7624,7 +8202,6 @@ function buildExpandedReportRowsForRecord(r) {
       '';
     const fieldDescList = fieldDesc ? [fieldDesc] : [];
 
-    // سطر اول: ASSET ID محل و Rebuildable ID خالی (AU-0000)
     expanded.push({
       ...baseRow,
       asett: fieldAsettDisplay,
@@ -7640,7 +8217,6 @@ function buildExpandedReportRowsForRecord(r) {
       transferInfo: 'دمونتاژ تجهیز',
     });
 
-    // سطر دوم: ASSET ID انبارک بخش / مقصد جدید و Rebuildable ID همان Rebuildable دمونتاژشده از صفحه اصلی
     const resolvedDest = resolveFullAssetInfo(t.destCode, []);
     const destDisplay = resolvedDest.full && resolvedDest.full !== '---' ? resolvedDest.full : t.destCode;
     const destShort = resolvedDest.short || t.destCode;
@@ -11862,6 +12438,11 @@ window.applyTransferToElectronicsLab = applyTransferToElectronicsLab;
 window.applyTransferToRepairShop = applyTransferToRepairShop;
 window.applyTransferPreset = applyTransferPreset;
 window.clearWarehouseTransfer = clearWarehouseTransfer;
+window.openAssemblyWarehousePicker = openAssemblyWarehousePicker;
+window.filterAssemblyWarehouseList = filterAssemblyWarehouseList;
+window.onAssemblyWarehouseFilterChange = onAssemblyWarehouseFilterChange;
+window.selectAssemblyWarehouseItem = selectAssemblyWarehouseItem;
+window.clearAssemblySelection = clearAssemblySelection;
 window.openPhotoViewerModal = openPhotoViewerModal;
 window.closePhotoViewerModal = closePhotoViewerModal;
 window.removeSinglePhoto = removeSinglePhoto;
