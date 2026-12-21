@@ -3656,6 +3656,50 @@ function removeCapturedImage() {
   removeAllCapturedPhotos();
 }
 
+let _photoViewerScale = 1;
+
+function updatePhotoViewerZoomDisplay() {
+  const img = document.getElementById('photoViewerImg');
+  const indicator = document.getElementById('photoViewerZoomIndicator');
+  if (img) {
+    img.style.transform = `scale(${_photoViewerScale})`;
+  }
+  if (indicator) {
+    indicator.textContent = `${Math.round(_photoViewerScale * 100)}%`;
+  }
+}
+
+function zoomInPhotoViewer() {
+  _photoViewerScale = Math.min(5, _photoViewerScale + 0.25);
+  updatePhotoViewerZoomDisplay();
+}
+
+function zoomOutPhotoViewer() {
+  _photoViewerScale = Math.max(0.5, _photoViewerScale - 0.25);
+  updatePhotoViewerZoomDisplay();
+}
+
+function resetPhotoZoom() {
+  _photoViewerScale = 1;
+  updatePhotoViewerZoomDisplay();
+}
+
+function downloadCurrentViewerPhoto() {
+  const img = document.getElementById('photoViewerImg');
+  if (!img || !img.src) {
+    showToast('تصویری جهت دانلود وجود ندارد', 'warning');
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = img.src;
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  link.download = `equipment_photo_${timestamp}.png`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  showToast('تصویر با موفقیت دانلود شد', 'success');
+}
+
 function openPhotoViewerModal(target) {
   let src = '';
   let indexStr = '';
@@ -3675,6 +3719,8 @@ function openPhotoViewerModal(target) {
 
   if (modal && img && src) {
     img.src = src;
+    _photoViewerScale = 1;
+    updatePhotoViewerZoomDisplay();
     if (info) info.textContent = indexStr;
     modal.classList.remove('hidden');
   }
@@ -3685,6 +3731,7 @@ function closePhotoViewerModal() {
   const img = document.getElementById('photoViewerImg');
   if (modal) modal.classList.add('hidden');
   if (img) img.src = '';
+  _photoViewerScale = 1;
 }
 
 // انتشار سراسری توابع مدیریت عکس‌ها در window
@@ -3694,6 +3741,10 @@ window.removeAllCapturedPhotos = removeAllCapturedPhotos;
 window.removeCapturedImage = removeCapturedImage;
 window.openPhotoViewerModal = openPhotoViewerModal;
 window.closePhotoViewerModal = closePhotoViewerModal;
+window.zoomInPhotoViewer = zoomInPhotoViewer;
+window.zoomOutPhotoViewer = zoomOutPhotoViewer;
+window.resetPhotoZoom = resetPhotoZoom;
+window.downloadCurrentViewerPhoto = downloadCurrentViewerPhoto;
 
 // ==========================================
 // ۸. اسکن بارکد و QR Code
@@ -7586,6 +7637,7 @@ function buildExpandedReportRowsForRecord(r) {
       rebuildable: 'AU-0000',
       rebuildableEntries: [{ code: 'AU-0000', desc: '' }],
       rebuildableWithDesc: 'AU-0000',
+      transferInfo: 'دمونتاژ تجهیز',
     });
 
     // سطر دوم: ASSET ID انبارک بخش / مقصد جدید و Rebuildable ID همان Rebuildable دمونتاژشده از صفحه اصلی

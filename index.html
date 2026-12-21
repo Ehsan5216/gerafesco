@@ -3512,22 +3512,43 @@
 
   <!-- مودال بزرگ‌نمایی و مشاهده باکیفیت عکس الحاق‌شده (Photo Viewer Modal) -->
   <div id="photoViewerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/90 backdrop-blur-md">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
       <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950/70">
         <h3 id="photoViewerTitle" class="text-sm font-bold text-amber-400 flex items-center gap-2">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
           <span>مشاهده تصویر تجهیز</span>
         </h3>
-        <button type="button" onclick="closePhotoViewerModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+        <div class="flex items-center gap-2">
+          <!-- دکمه زوم‌این (+) -->
+          <button type="button" onclick="zoomInPhotoViewer()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer" title="بزرگ‌نمایی (Zoom In)">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+            <span class="hidden sm:inline">بزرگ‌نمایی</span>
+          </button>
+          <!-- دکمه زوم‌اوت (-) -->
+          <button type="button" onclick="zoomOutPhotoViewer()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer" title="کوچک‌نمایی (Zoom Out)">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M18 12H6"/></svg>
+            <span class="hidden sm:inline">کوچک‌نمایی</span>
+          </button>
+          <!-- دکمه دانلود عکس -->
+          <button type="button" onclick="downloadCurrentViewerPhoto()" class="px-3 py-1 bg-emerald-700/80 hover:bg-emerald-600 text-white border border-emerald-600 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow" title="دانلود تصویر">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span class="hidden sm:inline">دانلود</span>
+          </button>
+          <button type="button" onclick="closePhotoViewerModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition ml-1" title="بستن">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
       </div>
-      <div class="p-2 sm:p-4 overflow-auto flex items-center justify-center bg-slate-950 min-h-[300px]">
-        <img id="photoViewerImg" src="" alt="عکس بزرگ" class="max-w-full max-h-[70vh] object-contain rounded-lg shadow-inner">
+      <div id="photoViewerScrollContainer" class="p-2 sm:p-4 overflow-auto flex items-center justify-center bg-slate-950 min-h-[350px] max-h-[72vh] relative select-none">
+        <img id="photoViewerImg" src="" alt="عکس بزرگ" class="max-w-none transition-transform duration-150 object-contain rounded-lg shadow-xl origin-center" style="transform: scale(1);">
       </div>
       <div class="px-4 py-2.5 bg-slate-950/80 border-t border-slate-800 flex justify-between items-center text-xs text-slate-300">
         <span id="photoViewerInfo">عکس تجهیز همراه با مُهر زمان</span>
-        <button type="button" onclick="closePhotoViewerModal()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-bold transition">بستن</button>
+        <div class="flex items-center gap-2">
+          <span id="photoViewerZoomIndicator" class="font-mono text-cyan-300 bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-800/60">100%</span>
+          <button type="button" onclick="resetPhotoZoom()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-bold transition">بازنشانی اندازه</button>
+          <button type="button" onclick="closePhotoViewerModal()" class="px-4 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-bold transition">بستن</button>
+        </div>
       </div>
     </div>
   </div>
