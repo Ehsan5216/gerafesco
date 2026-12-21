@@ -716,6 +716,19 @@
       text-shadow: none !important;
       font-weight: 800 !important;
     }
+    html:not(.dark) #scanRebuildableCameraLabel {
+      color: #0284c7 !important;
+      font-weight: 800 !important;
+    }
+    html:not(.dark) #scanRebuildableQrBtn {
+      background: #ffffff !important;
+      border: 2px solid #64748b !important;
+      color: #0369a1 !important;
+    }
+    html:not(.dark) #scanRebuildableQrBtn:hover {
+      border-color: #0284c7 !important;
+      background: #f0f9ff !important;
+    }
     html:not(.dark) #rebuildableDropdownBtn {
       background: #ffffff !important;
       border: 2px solid #64748b !important;
@@ -1225,7 +1238,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.10</span>
+              <span id="appHeaderVersionBadge">v3.3.12</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -1521,8 +1534,12 @@
                 </svg>
               </button>
             </div>
-            <button type="button" id="clearRebuildableSelectBtn" onclick="clearRebuildableSelection()" class="hidden shrink-0 px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold transition active:scale-95" title="پاکسازی انتخاب قطعه">
-              پاکسازی
+            <button type="button" id="clearRebuildableSelectBtn" onclick="clearRebuildableSelection()" class="hidden shrink-0 px-2.5 sm:px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold transition active:scale-95" title="پاکسازی انتخاب قطعه">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <button type="button" id="scanRebuildableQrBtn" onclick="openQrScannerModal('rebuildable')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 bg-slate-800 hover:bg-slate-700 active:bg-cyan-500 active:text-slate-950 border border-slate-700 hover:border-cyan-500 rounded-xl text-slate-200 flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer shrink-0" title="اسکن بارکد و QR Code قطعه (Rebuildable ID) با دوربین">
+              <svg class="w-5 h-5 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+              <span id="scanRebuildableCameraLabel" class="text-xs font-bold hidden sm:inline text-cyan-300">اسکن با دوربین</span>
             </button>
           </div>
 
@@ -1581,7 +1598,13 @@
               <span id="newRebuildableOldHint" class="hidden text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700 break-all"></span>
             </div>
             <div class="space-y-2">
-              <input type="text" id="newRebuildableInput" oninput="handleNewRebuildableInput()" placeholder="شماره Rebuildable جدید را وارد کنید..." dir="ltr" class="w-full min-w-0 bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-mono text-left text-slate-100 outline-none">
+              <div class="flex gap-2">
+                <input type="text" id="newRebuildableInput" oninput="handleNewRebuildableInput()" placeholder="شماره Rebuildable جدید را وارد کنید..." dir="ltr" class="flex-1 min-w-0 bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-mono text-left text-slate-100 outline-none">
+                <button type="button" onclick="openQrScannerModal('newRebuildableInput')" class="px-3 bg-slate-800 hover:bg-slate-700 active:bg-cyan-500 active:text-slate-950 border border-slate-700 hover:border-cyan-500 rounded-xl text-cyan-300 flex items-center justify-center gap-1 transition shadow-sm cursor-pointer shrink-0" title="اسکن بارکد / QR کد قطعه جدید با دوربین">
+                  <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                  <span class="text-[11px] font-bold hidden sm:inline">اسکن</span>
+                </button>
+              </div>
               <div id="disassemblyTransferButtons" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button type="button" id="transferToWarehouseBtn" onclick="applyTransferToWarehouse()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-[11px] sm:text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
                   <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
@@ -3787,7 +3810,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">نگارش پروژه:</span>
-            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.10</span>
+            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.12</span>
           </div>
           <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition cursor-pointer shadow">
             <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -4052,6 +4075,6 @@
   <!-- بارگذاری اطلاعات اولیه پرسنل از فایل استخراج‌شده از اکسل -->
   <script src="personnel-data.js?v=3"></script>
   <!-- بارگذاری هسته منطق و عملیات مرکزی سیستم -->
-  <script src="app.js?v=3.3.10"></script>
+  <script src="app.js?v=3.3.12"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.10';
+var APP_VERSION = '3.3.12';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -3120,7 +3120,13 @@ function openQrScannerModal(targetFieldId) {
   const modal = document.getElementById('qrScannerModal');
   const title = document.getElementById('qrModalTitle');
   if (title) {
-    title.textContent = 'اسکن بارکد / QR کد تجهیز (ASETT ID)';
+    if (targetFieldId === 'rebuildable' || targetFieldId === 'rebuildableSelect') {
+      title.textContent = 'اسکن بارکد / QR کد قطعه (Rebuildable ID)';
+    } else if (targetFieldId === 'newRebuildableInput') {
+      title.textContent = 'اسکن بارکد / QR کد قطعه جدید (New Rebuildable ID)';
+    } else {
+      title.textContent = 'اسکن بارکد / QR کد تجهیز (ASETT ID)';
+    }
   }
   if (modal) modal.classList.remove('hidden');
   startQrVideoScan();
@@ -3214,12 +3220,153 @@ function stopQrVideoScan() {
   }
 }
 
-function handleQrCodeDetected(code) {
-  if (navigator.vibrate) navigator.vibrate(120);
+async function handleRebuildableQrCodeDetected(cleanCode) {
+  if (!cleanCode) return;
+  const select = document.getElementById('rebuildableSelect');
+  const dropBtn = document.getElementById('rebuildableDropdownBtn');
+  const clearBtn = document.getElementById('clearRebuildableSelectBtn');
+  const cleanNorm = normalizeSearchText(cleanCode);
+
+  // ۱. بررسی تطبیق مستقیم با گزینه‌های بارگذاری‌شده در سلکتور فعلی
+  let matchedOption = null;
+  if (select && select.options.length > 0) {
+    for (let i = 0; i < select.options.length; i++) {
+      const opt = select.options[i];
+      const optVal = (opt.value || '').trim();
+      const optId = (opt.getAttribute('data-id') || '').trim();
+      if (!optVal) continue;
+      if (
+        normalizeSearchText(optVal) === cleanNorm ||
+        normalizeSearchText(optId) === cleanNorm ||
+        normalizeSearchText(optVal).replace(/[#\-_]/g, '') === cleanNorm.replace(/[#\-_]/g, '')
+      ) {
+        matchedOption = opt;
+        break;
+      }
+    }
+  }
+
+  // ۲. در صورت تطبیق در گزینه‌های فعلی، سریعاً انتخاب و جزئیات به‌روزرسانی شود
+  if (matchedOption && select) {
+    select.value = matchedOption.value;
+    handleRebuildableSelectChange(select);
+    renderRebuildableDropdownList();
+    closeRebuildableDropdown();
+
+    if (dropBtn) {
+      dropBtn.classList.add('ring-2', 'ring-cyan-400');
+      setTimeout(() => dropBtn.classList.remove('ring-2', 'ring-cyan-400'), 1500);
+    }
+    if (clearBtn) clearBtn.classList.remove('hidden');
+    showToast(`قطعه Rebuildable با موفقیت اسکن و انتخاب شد: ${matchedOption.value}`, 'success');
+    return;
+  }
+
+  // ۳. در صورتی که در گزینه‌های فعلی نبود، جستجو در کلیه رکوردهای دیتابیس (پشتیبانی از اسکن مستقیم قطعه بدون انتخاب قبلی تجهیز)
+  try {
+    const allRecords = await getOrFetchAllAssetRebuildables(false);
+    let dbMatch = allRecords.find((r) => {
+      if (!r.rebuildable) return false;
+      const rNorm = normalizeSearchText(r.rebuildable);
+      const rIdNorm = normalizeSearchText(String(r.id || ''));
+      return rNorm === cleanNorm || rIdNorm === cleanNorm || rNorm.replace(/[#\-_]/g, '') === cleanNorm.replace(/[#\-_]/g, '');
+    });
+
+    if (!dbMatch) {
+      dbMatch = allRecords.find((r) => {
+        if (!r.rebuildable) return false;
+        const rNorm = normalizeSearchText(r.rebuildable);
+        return rNorm.includes(cleanNorm) || cleanNorm.includes(rNorm);
+      });
+    }
+
+    if (dbMatch) {
+      const asettInput = document.getElementById('asettInput');
+      const assetToSet = getAssetDisplayShort(dbMatch) || dbMatch.asset || '';
+      if (asettInput && assetToSet) {
+        asettInput.value = assetToSet;
+        const asettClearBtn = document.getElementById('clearAsettBtn');
+        if (asettClearBtn) asettClearBtn.classList.remove('hidden');
+      }
+
+      await syncRebuildablesForAsett(assetToSet);
+
+      const rebVal = (dbMatch.rebuildable || '').trim();
+      if (select && rebVal) {
+        select.value = rebVal;
+        handleRebuildableSelectChange(select);
+        renderRebuildableDropdownList();
+        closeRebuildableDropdown();
+      }
+
+      if (dropBtn) {
+        dropBtn.classList.add('ring-2', 'ring-cyan-400');
+        setTimeout(() => dropBtn.classList.remove('ring-2', 'ring-cyan-400'), 1500);
+      }
+      if (clearBtn) clearBtn.classList.remove('hidden');
+      showToast(`قطعه ${rebVal} و تجهیز مربوطه با موفقیت از طریق بارکد شناسایی و انتخاب شدند`, 'success');
+      return;
+    }
+  } catch (lookupErr) {
+    console.warn('Error looking up scanned rebuildable in database:', lookupErr);
+  }
+
+  // ۴. در صورتی که قطعه در دیتابیس فعلی یافت نشد، مقدار به عنوان گزینه مستقیم افزوده و انتخاب شود تا کاربر مسدود نگردد
+  if (select) {
+    select.disabled = false;
+    if (dropBtn) dropBtn.disabled = false;
+
+    let existingOpt = Array.from(select.options).find(o => o.value === cleanCode);
+    if (!existingOpt) {
+      const newOpt = document.createElement('option');
+      newOpt.value = cleanCode;
+      newOpt.textContent = cleanCode;
+      newOpt.setAttribute('data-desc', 'اسکن‌شده با دوربین');
+      select.appendChild(newOpt);
+    }
+    select.value = cleanCode;
+    handleRebuildableSelectChange(select);
+    renderRebuildableDropdownList();
+    closeRebuildableDropdown();
+
+    if (dropBtn) {
+      dropBtn.classList.add('ring-2', 'ring-cyan-400');
+      setTimeout(() => dropBtn.classList.remove('ring-2', 'ring-cyan-400'), 1500);
+    }
+    if (clearBtn) clearBtn.classList.remove('hidden');
+    showToast(`کد قطعه Rebuildable با موفقیت اسکن شد: ${cleanCode}`, 'success');
+  }
+}
+
+async function handleQrCodeDetected(code) {
+  if (navigator.vibrate) {
+    try { navigator.vibrate(120); } catch (e) {}
+  }
+  const cleanCode = String(code || '').trim();
   const targetId = window.AppState.selectedQrTargetField || 'asettInput';
+
+  if (targetId === 'rebuildable' || targetId === 'rebuildableSelect') {
+    await handleRebuildableQrCodeDetected(cleanCode);
+    closeQrScannerModal();
+    return;
+  }
+
+  if (targetId === 'newRebuildableInput') {
+    const newRebInput = document.getElementById('newRebuildableInput');
+    if (newRebInput) {
+      newRebInput.value = cleanCode;
+      newRebInput.classList.add('ring-2', 'ring-cyan-400');
+      setTimeout(() => newRebInput.classList.remove('ring-2', 'ring-cyan-400'), 1500);
+      if (typeof handleNewRebuildableInput === 'function') handleNewRebuildableInput();
+    }
+    showToast(`بارکد قطعه جدید اسکن شد: ${cleanCode}`, 'success');
+    closeQrScannerModal();
+    return;
+  }
+
   const targetInput = document.getElementById(targetId);
   if (targetInput) {
-    targetInput.value = code;
+    targetInput.value = cleanCode;
     targetInput.classList.add('ring-2', 'ring-amber-400');
     setTimeout(() => targetInput.classList.remove('ring-2', 'ring-amber-400'), 1500);
 
@@ -3227,10 +3374,10 @@ function handleQrCodeDetected(code) {
     if (clearBtn) clearBtn.classList.remove('hidden');
 
     if (targetId === 'asettInput') {
-      syncRebuildablesForAsett(code);
+      syncRebuildablesForAsett(cleanCode);
     }
   }
-  showToast(`بارکد تجهیز با موفقیت اسکن شد: ${code}`, 'success');
+  showToast(`بارکد تجهیز با موفقیت اسکن شد: ${cleanCode}`, 'success');
   closeQrScannerModal();
 }
 
@@ -4145,11 +4292,7 @@ async function handleGraphFormSubmit(e) {
       if (rebuildableReplacements.length > 0) {
         applyLocalAssetReplacements(rebuildableReplacements);
       }
-      showToast(
-        reasonMsg ||
-          `💾 گزارش با شناسه #${queuedId} به‌صورت آفلاین در حافظه PWA ذخیره شد و در اولین اتصال اینترنت به دیتابیس کلادفلر ارسال می‌شود.`,
-        'info'
-      );
+      // طبق درخواست کاربر، در زمان ثبت اطلاعات پیامی نمایش داده نمی‌شود
       try {
         resetGraphForm();
       } catch (resetErr) {
@@ -4158,14 +4301,11 @@ async function handleGraphFormSubmit(e) {
       if (typeof updatePendingQueueCount === 'function') await updatePendingQueueCount();
     } catch (idbErr) {
       console.error('Offline queue save failed:', idbErr);
-      showToast('خطا در ذخیره‌سازی آفلاین در حافظه دستگاه.', 'error');
     }
   };
 
   if (!isOnline) {
-    await saveOfflineAndReset(
-      `💾 در حالت آفلاین ثبت شد (#${offlineClientId}). به‌محض اتصال اینترنت به‌صورت خودکار به کلادفلر ارسال می‌شود.`
-    );
+    await saveOfflineAndReset();
     return;
   }
 
@@ -4173,10 +4313,8 @@ async function handleGraphFormSubmit(e) {
     const savedId = await saveGraphRecord(graphRecord);
     if (rebuildableReplacements.length > 0) {
       applyLocalAssetReplacements(rebuildableReplacements);
-      showToast(`فعالیت با شناسه #${savedId} ثبت و Rebuildable جدید با موفقیت در دیتابیس جایگزین شد.`, 'success');
-    } else {
-      showToast(`فعالیت با شناسه #${savedId} با موفقیت روی پایگاه داده کلادفلر ذخیره شد.`, 'success');
     }
+    // طبق درخواست کاربر، در زمان ثبت و ذخیره‌سازی اطلاعات روی سرور پیامی نمایش داده نمی‌شود
 
     try {
       resetGraphForm();
@@ -4189,18 +4327,15 @@ async function handleGraphFormSubmit(e) {
   } catch (err) {
     console.warn('Cloud save attempt failed, checking offline fallback:', err);
     if (isOfflineOrNetworkFailure(err)) {
-      await saveOfflineAndReset(
-        `💾 ارتباط با سرور کلادفلر موقتاً در دسترس نبود؛ گزارش با شناسه #${offlineClientId} در صف آفلاین ذخیره شد و در اولین اتصال ارسال می‌شود.`
-      );
+      await saveOfflineAndReset();
       return;
     }
-    const msg = err?.message || 'خطا در ذخیره‌سازی فعالیت روی دیتابیس کلادفلر.';
-    showToast(msg, 'error');
+    console.error('Error in saveGraphRecord:', err);
   }
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.10 called');
+  console.log('resetGraphForm v3.3.12 called');
   
   const safeSet = (id, val) => {
     try {
@@ -4333,31 +4468,22 @@ async function updatePendingQueueCount() {
   }
 }
 
-async function syncPendingRecords(silent = false) {
+async function syncPendingRecords(silent = true) {
   if (window._isSyncingPendingGraphs) return;
 
   const pendingList = await getPendingGraphQueue();
   await updatePendingQueueCount();
 
   if (pendingList.length === 0) {
-    if (!silent) {
-      showToast('تمام اطلاعات مستقیماً روی سرور کلادفلر همگام هستند و صف آفلاینی وجود ندارد.', 'info');
-    }
     return;
   }
 
   if (!navigator.onLine) {
-    if (!silent) {
-      showToast(`در حال حاضر دسترسی به اینترنت برقرار نیست (${pendingList.length} گزارش در صف آفلاین آماده ارسال است).`, 'warning');
-    }
     return;
   }
 
   const c = getCloudDB();
   if (!c || typeof c.saveGraphRecord !== 'function') {
-    if (!silent) {
-      showToast('هسته ارتباط با دیتابیس کلادفلر هنوز آماده نیست.', 'warning');
-    }
     return;
   }
 
@@ -4369,14 +4495,7 @@ async function syncPendingRecords(silent = false) {
       await refreshCloudConnection(false);
     }
     if (!getCloudState().d1Connected) {
-      if (!silent) {
-        showToast('سرور کلادفلر (D1) هنوز در دسترس نیست؛ گزارش‌ها در صف آفلاین محفوظ هستند.', 'warning');
-      }
       return;
-    }
-
-    if (!silent) {
-      showToast(`در حال ارسال ${pendingList.length} گزارش آفلاین به دیتابیس کلادفلر...`, 'info');
     }
 
     for (const rec of pendingList) {
@@ -4395,7 +4514,6 @@ async function syncPendingRecords(silent = false) {
         if (isOfflineOrNetworkFailure(itemErr)) {
           break;
         }
-        // در صورت خطای اعتبارسنجی غیرمنتظره نیز سایر رکوردها متوقف نشوند یا گزارش شود
         break;
       }
     }
@@ -4403,18 +4521,13 @@ async function syncPendingRecords(silent = false) {
     await updatePendingQueueCount();
 
     if (syncedCount > 0) {
-      showToast(`✅ همگام‌سازی خودکار انجام شد: ${syncedCount} گزارش آفلاین به دیتابیس کلادفلر ارسال گردید.`, 'success');
+      // طبق درخواست کاربر، در زمان همگام‌سازی هیچ پیامی نمایش داده نمی‌شود
       if (window.AppState.currentView === 'admin' && typeof loadAdminReports === 'function') {
         loadAdminReports(true);
       }
-    } else if (!silent) {
-      showToast('ارسال صف آفلاین انجام نشد؛ پس از برقراری پایدار اینترنت مجدداً تلاش می‌شود.', 'warning');
     }
   } catch (e) {
     console.error('Sync failed', e);
-    if (!silent) {
-      showToast('خطا در همگام‌سازی صف آفلاین با دیتابیس کلادفلر', 'error');
-    }
   } finally {
     window._isSyncingPendingGraphs = false;
   }
@@ -4422,10 +4535,7 @@ async function syncPendingRecords(silent = false) {
 
 window.addEventListener('online', async () => {
   updateNetworkStatusIndicator();
-  const pendingCount = await updatePendingQueueCount();
-  if (pendingCount > 0) {
-    showToast(`اتصال اینترنت برقرار شد. در حال ارسال خودکار ${pendingCount} گزارش آفلاین به کلادفلر...`, 'info');
-  }
+  await updatePendingQueueCount();
   setTimeout(async () => {
     await refreshCloudConnection(false);
     await syncPendingRecords(true);
@@ -4434,7 +4544,6 @@ window.addEventListener('online', async () => {
 
 window.addEventListener('offline', () => {
   updateNetworkStatusIndicator();
-  showToast('ارتباط با اینترنت قطع شد. سیستم به‌صورت ۱۰۰٪ آفلاین فعال است و گزارش‌ها پس از اتصال خودکار ارسال می‌شوند.', 'warning');
 });
 
 window.addEventListener('cloudDataUpdated', (ev) => {
@@ -10941,6 +11050,7 @@ window.clearQrField = clearQrField;
 window.handleAsettInput = handleAsettInput;
 window.openQrScannerModal = openQrScannerModal;
 window.closeQrScannerModal = closeQrScannerModal;
+window.handleRebuildableQrCodeDetected = handleRebuildableQrCodeDetected;
 window.openModal = openModal;
 window.closeModal = closeModal;
 window.cancelPwaExit = cancelPwaExit;
