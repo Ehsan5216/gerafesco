@@ -24,6 +24,7 @@ export interface CloudAdminRecord {
 export interface OrgUnit {
   name: string;
   supervision: string;
+  warehouseAssetId?: string;
 }
 
 export interface OrgStructureData {
@@ -255,6 +256,12 @@ export async function refreshBootstrap(): Promise<boolean> {
           : [...DEFAULT_SUPERVISIONS],
         units: Array.isArray(boot.orgStructure.units)
           ? boot.orgStructure.units
+              .map((u) => ({
+                name: String(u?.name || '').trim(),
+                supervision: String(u?.supervision || '').trim(),
+                warehouseAssetId: String(u?.warehouseAssetId || '').trim(),
+              }))
+              .filter((u) => u.name.length > 0)
           : [...DEFAULT_UNITS],
       };
       notifyUI('orgStructure');
@@ -404,7 +411,11 @@ export function getOrgStructure(): OrgStructureData {
   return {
     version: cloudCache.orgStructure.version,
     supervisions: [...cloudCache.orgStructure.supervisions],
-    units: cloudCache.orgStructure.units.map((u) => ({ ...u })),
+    units: cloudCache.orgStructure.units.map((u) => ({
+      name: String(u?.name || '').trim(),
+      supervision: String(u?.supervision || '').trim(),
+      warehouseAssetId: String(u?.warehouseAssetId || '').trim(),
+    })),
   };
 }
 
@@ -416,8 +427,19 @@ export async function saveOrgStructure(data: Partial<OrgStructureData>): Promise
   cloudCache.orgStructure = {
     version: data.version || ORG_STRUCTURE_VERSION,
     supervisions: res.supervisions || [],
-    units: res.units || [],
+    units: Array.isArray(res.units)
+      ? res.units.map((u) => ({
+          name: String(u?.name || '').trim(),
+          supervision: String(u?.supervision || '').trim(),
+          warehouseAssetId: String(u?.warehouseAssetId || '').trim(),
+        }))
+      : [],
   };
+  writeOfflineBootstrapCache({
+    orgStructure: cloudCache.orgStructure,
+    assets: cloudCache.assets,
+    personnelOverrides: cloudCache.personnelOverrides,
+  });
   notifyUI('orgStructure');
 }
 

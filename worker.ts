@@ -41,7 +41,7 @@ interface AdminSession {
   permissions: AdminPermissions;
 }
 
-const APP_VERSION = '3.3.9';
+const APP_VERSION = '3.3.10';
 const ORG_STRUCTURE_VERSION = 'v3_telecom_tech_workshops';
 
 const DEFAULT_SUPERVISIONS = [
@@ -648,7 +648,16 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       orgStructure: {
         version: String(orgRow?.version || ORG_STRUCTURE_VERSION),
         supervisions: safeParseJson<string[]>(orgRow?.supervisions_json, [...DEFAULT_SUPERVISIONS]),
-        units: safeParseJson<Array<{ name: string; supervision: string }>>(orgRow?.units_json, [...DEFAULT_UNITS]),
+        units: safeParseJson<Array<{ name?: string; supervision?: string; warehouseAssetId?: string }>>(
+          orgRow?.units_json,
+          [...DEFAULT_UNITS]
+        )
+          .map((u) => ({
+            name: sStr(u?.name, 150),
+            supervision: sStr(u?.supervision, 150),
+            warehouseAssetId: sStr(u?.warehouseAssetId, 150),
+          }))
+          .filter((u) => u.name.length > 0),
       },
       assets: assetRows.results.map((r) => ({
         id: String(r.id),
@@ -1015,7 +1024,16 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       ok: true,
       version: String(row?.version || ORG_STRUCTURE_VERSION),
       supervisions: safeParseJson<string[]>(row?.supervisions_json, [...DEFAULT_SUPERVISIONS]),
-      units: safeParseJson<Array<{ name: string; supervision: string }>>(row?.units_json, [...DEFAULT_UNITS]),
+      units: safeParseJson<Array<{ name?: string; supervision?: string; warehouseAssetId?: string }>>(
+        row?.units_json,
+        [...DEFAULT_UNITS]
+      )
+        .map((u) => ({
+          name: sStr(u?.name, 150),
+          supervision: sStr(u?.supervision, 150),
+          warehouseAssetId: sStr(u?.warehouseAssetId, 150),
+        }))
+        .filter((u) => u.name.length > 0),
     });
   }
 
@@ -1027,14 +1045,18 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     const body = (await request.json().catch(() => ({}))) as {
       version?: string;
       supervisions?: string[];
-      units?: Array<{ name?: string; supervision?: string }>;
+      units?: Array<{ name?: string; supervision?: string; warehouseAssetId?: string }>;
     };
     const supervisions = (Array.isArray(body.supervisions) ? body.supervisions : [])
       .map((s) => sStr(s, 150))
       .filter(Boolean)
       .slice(0, 200);
     const units = (Array.isArray(body.units) ? body.units : [])
-      .map((u) => ({ name: sStr(u?.name, 150), supervision: sStr(u?.supervision, 150) }))
+      .map((u) => ({
+        name: sStr(u?.name, 150),
+        supervision: sStr(u?.supervision, 150),
+        warehouseAssetId: sStr(u?.warehouseAssetId, 150),
+      }))
       .filter((u) => u.name.length > 0)
       .slice(0, 500);
     const now = new Date().toISOString();
@@ -1314,7 +1336,16 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
         orgStructure: {
           version: String(orgRow?.version || ORG_STRUCTURE_VERSION),
           supervisions: safeParseJson<string[]>(orgRow?.supervisions_json, [...DEFAULT_SUPERVISIONS]),
-          units: safeParseJson<Array<{ name: string; supervision: string }>>(orgRow?.units_json, [...DEFAULT_UNITS]),
+          units: safeParseJson<Array<{ name?: string; supervision?: string; warehouseAssetId?: string }>>(
+            orgRow?.units_json,
+            [...DEFAULT_UNITS]
+          )
+            .map((u) => ({
+              name: sStr(u?.name, 150),
+              supervision: sStr(u?.supervision, 150),
+              warehouseAssetId: sStr(u?.warehouseAssetId, 150),
+            }))
+            .filter((u) => u.name.length > 0),
         },
         assetRebuildables: assetRes.results.map((r) => ({
           id: String(r.id),

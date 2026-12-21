@@ -1225,7 +1225,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.9</span>
+              <span id="appHeaderVersionBadge">v3.3.10</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -2235,6 +2235,10 @@
               <select id="newUnitSupervisionSelect" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none">
                 <option value="">-- انتخاب سرپرستی مرتبط --</option>
               </select>
+            </div>
+            <div class="space-y-1">
+              <label for="newUnitWarehouseAssetId" class="block text-xs text-slate-300">Asset ID انبارک:</label>
+              <input type="text" id="newUnitWarehouseAssetId" dir="ltr" placeholder="کد Asset ID انبارک واحد را وارد نمایید (اختیاری)..." class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2 text-xs text-slate-100 font-mono text-left outline-none">
             </div>
             <button type="submit" class="w-full py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-95 text-slate-950 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1.5">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -3621,6 +3625,48 @@
     </div>
   </div>
 
+  <!-- مودال ویرایش واحد سازمانی و افزودن / ویرایش Asset ID انبارک -->
+  <div id="editUnitModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4 my-8">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-sm font-extrabold text-amber-400 flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          <span>ویرایش واحد سازمانی و انبارک</span>
+        </h3>
+        <button type="button" onclick="closeModal('editUnitModal')" class="text-slate-400 hover:text-slate-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="editUnitForm" onsubmit="handleEditUnitSubmit(event)" class="space-y-3">
+        <input type="hidden" id="editUnitIndex">
+
+        <div class="space-y-1">
+          <label for="editUnitName" class="block text-xs font-bold text-slate-300">عنوان واحد سازمانی: <span class="text-red-400">*</span></label>
+          <input type="text" id="editUnitName" required class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2 text-xs text-slate-100 outline-none">
+        </div>
+
+        <div class="space-y-1">
+          <label for="editUnitSupervisionSelect" class="block text-xs font-bold text-slate-300">سرپرستی مربوطه:</label>
+          <select id="editUnitSupervisionSelect" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none">
+            <option value="">-- بدون سرپرستی والد (مستقل) --</option>
+          </select>
+        </div>
+
+        <div class="space-y-1">
+          <label for="editUnitWarehouseAssetId" class="block text-xs font-bold text-slate-300">Asset ID انبارک:</label>
+          <input type="text" id="editUnitWarehouseAssetId" dir="ltr" placeholder="کد Asset ID انبارک را وارد نمایید..." class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2 text-xs text-slate-100 font-mono text-left outline-none">
+          <p class="text-[11px] text-slate-400">با ثبت یا ویرایش این فیلد، Asset ID انبارک به این واحد اختصاص می‌یابد.</p>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-800">
+          <button type="button" onclick="closeModal('editUnitModal')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition">انصراف</button>
+          <button type="submit" class="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs transition shadow">ذخیره تغییرات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- =========================================================================
        صفحه اختصاصی درباره سامانه و شناسنامه نرم‌افزار
        (اسلاید ۵ ثانیه‌ای ورود داده به دیتابیس با آیکون چرخشی + صفحه متن شناسنامه)
@@ -3741,7 +3787,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">نگارش پروژه:</span>
-            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.9</span>
+            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.10</span>
           </div>
           <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition cursor-pointer shadow">
             <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -4006,6 +4052,6 @@
   <!-- بارگذاری اطلاعات اولیه پرسنل از فایل استخراج‌شده از اکسل -->
   <script src="personnel-data.js?v=3"></script>
   <!-- بارگذاری هسته منطق و عملیات مرکزی سیستم -->
-  <script src="app.js?v=3.3.9"></script>
+  <script src="app.js?v=3.3.10"></script>
 </body>
 </html>

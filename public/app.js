@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.9';
+var APP_VERSION = '3.3.10';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -998,6 +998,14 @@ function getOperatorServiceUnitLabel() {
   return String(op.serviceUnit || op.unit || '').trim();
 }
 
+function getWarehouseAssetIdForUnit(unitName) {
+  const target = String(unitName || '').trim();
+  if (!target) return '';
+  const units = getStoredUnits();
+  const found = units.find((u) => String(u.name || '').trim() === target);
+  return found ? String(found.warehouseAssetId || '').trim() : '';
+}
+
 function getWarehouseDescriptionForOperator() {
   const unit = getOperatorServiceUnitLabel();
   return unit ? `انبارک ${unit}` : 'انبارک قسمت';
@@ -1070,6 +1078,9 @@ function applyTransferPreset(presetKey) {
   if (!preset) return;
 
   const description = preset.getDescription();
+  const warehouseAssetId = presetKey === 'warehouse'
+    ? getWarehouseAssetIdForUnit(getOperatorServiceUnitLabel())
+    : '';
   const newRebInput = document.getElementById('newRebuildableInput');
   if (newRebInput) {
     newRebInput.value = preset.code;
@@ -1080,12 +1091,14 @@ function applyTransferPreset(presetKey) {
     code: preset.code,
     label: preset.label,
     description,
+    warehouseAssetId,
   };
 
   const notice = document.getElementById('warehouseTransferNotice');
   const noticeText = document.getElementById('warehouseTransferNoticeText');
   if (noticeText) {
-    noticeText.textContent = `${preset.label} فعال شد: ${preset.code} | توضیحات پس از ثبت: «${description}»`;
+    const assetHint = warehouseAssetId ? ` | Asset ID انبارک: ${warehouseAssetId}` : '';
+    noticeText.textContent = `${preset.label} فعال شد: ${preset.code} | توضیحات پس از ثبت: «${description}»${assetHint}`;
   }
   if (notice) notice.classList.remove('hidden');
   if (typeof showToast === 'function') {
@@ -4187,7 +4200,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.9 called');
+  console.log('resetGraphForm v3.3.10 called');
   
   const safeSet = (id, val) => {
     try {
@@ -8408,12 +8421,18 @@ function getStoredUnits() {
     const c = getCloudDB();
     const org = c && typeof c.getOrgStructure === 'function' ? c.getOrgStructure() : null;
     if (org && Array.isArray(org.units) && org.units.length > 0) {
-      return org.units.map((u) => (typeof u === 'string' ? { name: u, supervision: '' } : { ...u }));
+      return org.units.map((u) => (typeof u === 'string'
+        ? { name: u, supervision: '', warehouseAssetId: '' }
+        : {
+            name: String(u?.name || '').trim(),
+            supervision: String(u?.supervision || '').trim(),
+            warehouseAssetId: String(u?.warehouseAssetId || '').trim(),
+          }));
     }
   } catch (e) {
     console.error('Error reading cloud units', e);
   }
-  return [...DEFAULT_UNITS];
+  return DEFAULT_UNITS.map((u) => ({ warehouseAssetId: '', ...u }));
 }
 
 async function saveStoredUnits(list) {
@@ -8522,8 +8541,10 @@ async function handleCreateUnit(e) {
   }
   const input = document.getElementById('newUnitInput');
   const supSelect = document.getElementById('newUnitSupervisionSelect');
+  const warehouseInput = document.getElementById('newUnitWarehouseAssetId');
   const name = input ? input.value.trim() : '';
   const supervision = supSelect ? supSelect.value : '';
+  const warehouseAssetId = warehouseInput ? warehouseInput.value.trim() : '';
 
   if (!name) {
     showToast('لطفاً عنوان واحد سازمانی را وارد نمایید', 'error');
@@ -8534,10 +8555,11 @@ async function handleCreateUnit(e) {
     showToast('این واحد قبلاً در سامانه تعریف شده است', 'warning');
     return;
   }
-  current.push({ name, supervision });
+  current.push({ name, supervision, warehouseAssetId });
   try {
     await saveStoredUnits(current);
     if (input) input.value = '';
+    if (warehouseInput) warehouseInput.value = '';
     showToast(`واحد سازمانی «${name}» با موفقیت روی سرور مرکزی افزوده شد`, 'success');
   } catch (err) {
     console.error('Error creating unit:', err);
@@ -8565,7 +8587,7 @@ async function handleDeleteUnit(index) {
   }
 }
 
-async function handleEditUnit(index) {
+function openEditUnitModal(index) {
   if (!canAccessOrgManage()) {
     showToast('دسترسی غیرمجاز: شما مجوز ویرایش واحدها را ندارید', 'error');
     return;
@@ -8573,16 +8595,86 @@ async function handleEditUnit(index) {
   const current = getStoredUnits();
   const item = current[index];
   if (!item) return;
-  const newName = prompt('عنوان جدید واحد سازمانی را وارد نمایید:', item.name);
-  if (newName && newName.trim() && newName.trim() !== item.name) {
-    current[index].name = newName.trim();
-    try {
-      await saveStoredUnits(current);
-      showToast('عنوان واحد با موفقیت روی سرور مرکزی ویرایش شد', 'success');
-    } catch (err) {
-      console.error('Error editing unit:', err);
-      showToast('خطا در ویرایش واحد', 'error');
+
+  const idxEl = document.getElementById('editUnitIndex');
+  const nameEl = document.getElementById('editUnitName');
+  const supSelect = document.getElementById('editUnitSupervisionSelect');
+  const warehouseEl = document.getElementById('editUnitWarehouseAssetId');
+
+  if (idxEl) idxEl.value = String(index);
+  if (nameEl) nameEl.value = item.name || '';
+  if (warehouseEl) warehouseEl.value = item.warehouseAssetId || '';
+
+  if (supSelect) {
+    const supervisions = getStoredSupervisions();
+    supSelect.innerHTML = '<option value="">-- بدون سرپرستی والد (مستقل) --</option>';
+    supervisions.forEach((sup) => {
+      const opt = document.createElement('option');
+      opt.value = sup;
+      opt.textContent = sup;
+      supSelect.appendChild(opt);
+    });
+    if (item.supervision && !supervisions.includes(item.supervision)) {
+      const extraOpt = document.createElement('option');
+      extraOpt.value = item.supervision;
+      extraOpt.textContent = item.supervision;
+      supSelect.appendChild(extraOpt);
     }
+    supSelect.value = item.supervision || '';
+  }
+
+  openModal('editUnitModal');
+}
+
+async function handleEditUnit(index) {
+  openEditUnitModal(index);
+}
+
+async function handleEditUnitSubmit(e) {
+  if (e) e.preventDefault();
+  if (!canAccessOrgManage()) {
+    showToast('دسترسی غیرمجاز: شما مجوز ویرایش واحدها را ندارید', 'error');
+    return;
+  }
+  const idxEl = document.getElementById('editUnitIndex');
+  const nameEl = document.getElementById('editUnitName');
+  const supSelect = document.getElementById('editUnitSupervisionSelect');
+  const warehouseEl = document.getElementById('editUnitWarehouseAssetId');
+
+  const index = idxEl ? parseInt(idxEl.value, 10) : -1;
+  const current = getStoredUnits();
+  if (Number.isNaN(index) || index < 0 || index >= current.length) {
+    showToast('واحد انتخاب‌شده معتبر نیست', 'error');
+    return;
+  }
+
+  const newName = nameEl ? nameEl.value.trim() : '';
+  const newSupervision = supSelect ? supSelect.value.trim() : '';
+  const newWarehouseAssetId = warehouseEl ? warehouseEl.value.trim() : '';
+
+  if (!newName) {
+    showToast('لطفاً عنوان واحد سازمانی را وارد نمایید', 'error');
+    return;
+  }
+  if (current.some((u, i) => i !== index && String(u.name || '').trim() === newName)) {
+    showToast('واحد دیگری با این عنوان قبلاً تعریف شده است', 'warning');
+    return;
+  }
+
+  current[index] = {
+    ...current[index],
+    name: newName,
+    supervision: newSupervision,
+    warehouseAssetId: newWarehouseAssetId,
+  };
+
+  try {
+    await saveStoredUnits(current);
+    closeModal('editUnitModal');
+    showToast('اطلاعات واحد سازمانی و Asset ID انبارک با موفقیت روی سرور مرکزی ذخیره شد', 'success');
+  } catch (err) {
+    console.error('Error editing unit:', err);
+    showToast('خطا در ویرایش واحد سازمانی', 'error');
   }
 }
 
@@ -8673,17 +8765,21 @@ function renderOrgManagementUI() {
     } else {
       units.forEach((unit, idx) => {
         const itemEl = document.createElement('div');
-        itemEl.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition';
+        itemEl.className = 'flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition';
+        const warehouseBadgeHtml = unit.warehouseAssetId
+          ? `<div class="mt-1.5 pr-8"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-950/70 text-cyan-300 border border-cyan-500/30 text-[11px]"><span>Asset ID انبارک:</span><span dir="ltr" class="font-mono font-bold text-cyan-200">${escapeHtml(unit.warehouseAssetId)}</span></span></div>`
+          : `<div class="mt-1.5 pr-8"><button type="button" onclick="openEditUnitModal(${idx})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] transition cursor-pointer"><span>+ افزودن Asset ID انبارک</span></button></div>`;
         itemEl.innerHTML = `
-          <div>
+          <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
-              <span class="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs flex items-center justify-center font-mono font-bold">${idx + 1}</span>
-              <span class="text-sm font-semibold text-slate-200">${unit.name}</span>
+              <span class="w-6 h-6 shrink-0 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs flex items-center justify-center font-mono font-bold">${idx + 1}</span>
+              <span class="text-sm font-semibold text-slate-200 break-words">${escapeHtml(unit.name)}</span>
             </div>
-            ${unit.supervision ? `<div class="text-xs text-slate-400 font-sans mt-0.5 pr-8">سرپرستی: ${unit.supervision}</div>` : ''}
+            ${unit.supervision ? `<div class="text-xs text-slate-400 font-sans mt-0.5 pr-8">سرپرستی: ${escapeHtml(unit.supervision)}</div>` : ''}
+            ${warehouseBadgeHtml}
           </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="handleEditUnit(${idx})" class="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-amber-300 hover:bg-slate-700 transition" title="ویرایش">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="openEditUnitModal(${idx})" class="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-amber-300 hover:bg-slate-700 transition" title="ویرایش واحد و Asset ID انبارک">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
             </button>
             <button type="button" onclick="handleDeleteUnit(${idx})" class="p-1.5 rounded-lg bg-red-950/60 text-red-400 hover:bg-red-900 hover:text-red-200 transition" title="حذف">
@@ -9402,11 +9498,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const newAdminForm = document.getElementById('newAdminForm');
   if (newAdminForm) newAdminForm.addEventListener('submit', handleCreateNewAdmin);
 
-  const newSupForm = document.getElementById('newSupervisionForm');
-  if (newSupForm) newSupForm.addEventListener('submit', handleCreateSupervision);
-
-  const newUnitForm = document.getElementById('newUnitForm');
-  if (newUnitForm) newUnitForm.addEventListener('submit', handleCreateUnit);
+  // newSupervisionForm و newUnitForm دارای onsubmit مستقیم در index.html هستند؛ از ثبت لیسنر تکراری جلوگیری می‌شود
 
   const newPersonnelForm = document.getElementById('newPersonnelForm');
   if (newPersonnelForm) newPersonnelForm.addEventListener('submit', handleNewPersonnelSubmit);
@@ -10883,6 +10975,9 @@ window.handleDeleteSupervision = handleDeleteSupervision;
 window.handleEditSupervision = handleEditSupervision;
 window.handleDeleteUnit = handleDeleteUnit;
 window.handleEditUnit = handleEditUnit;
+window.openEditUnitModal = openEditUnitModal;
+window.handleEditUnitSubmit = handleEditUnitSubmit;
+window.getWarehouseAssetIdForUnit = getWarehouseAssetIdForUnit;
 window.showAdminTab = showAdminTab;
 window.renderPersonnelTable = renderPersonnelTable;
 window.toggleAddPersonnelForm = toggleAddPersonnelForm;
