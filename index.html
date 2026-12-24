@@ -1273,6 +1273,100 @@
       filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.62));
       -webkit-filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.62));
     }
+
+    /* =========================================================================
+       نمایشگر پیشرفته عکس گزارش‌ها (زوم نقطه‌ای با ذره‌بین، دست جابجایی و لمس دو انگشتی)
+       ========================================================================= */
+    #photoViewerScrollContainer {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      overscroll-behavior: contain;
+    }
+    #photoViewerScrollContainer.pv-cursor-zoom-in {
+      cursor: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='11.5' cy='11.5' r='8.5' fill='%230f172a' fill-opacity='0.82' stroke='%23ffffff' stroke-width='2.2'/%3E%3Cline x1='17.8' y1='17.8' x2='25.2' y2='25.2' stroke='%230f172a' stroke-width='4.5' stroke-linecap='round'/%3E%3Cline x1='17.8' y1='17.8' x2='25.2' y2='25.2' stroke='%23fbbf24' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M11.5 7.5v8M7.5 11.5h8' stroke='%23fbbf24' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") 11 11, zoom-in;
+    }
+    #photoViewerScrollContainer.pv-cursor-zoom-out {
+      cursor: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Ccircle cx='11.5' cy='11.5' r='8.5' fill='%230f172a' fill-opacity='0.82' stroke='%23ffffff' stroke-width='2.2'/%3E%3Cline x1='17.8' y1='17.8' x2='25.2' y2='25.2' stroke='%230f172a' stroke-width='4.5' stroke-linecap='round'/%3E%3Cline x1='17.8' y1='17.8' x2='25.2' y2='25.2' stroke='%2338bdf8' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M7.5 11.5h8' stroke='%2338bdf8' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") 11 11, zoom-out;
+    }
+    #photoViewerScrollContainer.pv-cursor-hand {
+      cursor: grab;
+    }
+    #photoViewerScrollContainer.pv-cursor-grabbing {
+      cursor: grabbing !important;
+    }
+    #photoViewerImg.pv-smooth-zoom {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    #photoViewerImg.pv-dragging {
+      transition: none !important;
+      will-change: transform;
+    }
+    @keyframes pvFocalPulse {
+      0% {
+        opacity: 0.95;
+        transform: scale(0.45);
+      }
+      70% {
+        opacity: 0.85;
+        transform: scale(1.1);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1.45);
+      }
+    }
+    .pv-focal-animate {
+      animation: pvFocalPulse 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #photoViewerImg.pv-smooth-zoom {
+        transition: none !important;
+      }
+      .pv-focal-animate {
+        animation: none !important;
+        opacity: 0 !important;
+      }
+    }
+    #photoViewerModal .pv-tool-btn {
+      background: #1e293b !important;
+      color: #e2e8f0 !important;
+      border: 1.5px solid #475569 !important;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35) !important;
+      text-shadow: none !important;
+    }
+    #photoViewerModal .pv-tool-btn:hover {
+      background: #334155 !important;
+      color: #ffffff !important;
+      border-color: #94a3b8 !important;
+    }
+    #photoViewerModal .pv-tool-btn.is-active {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%) !important;
+      color: #090d16 !important;
+      border: 1.5px solid #fde047 !important;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35), 0 4px 12px rgba(245, 158, 11, 0.35) !important;
+      text-shadow: none !important;
+      font-weight: 900 !important;
+    }
+    html:not(.dark) #photoViewerModal .pv-tool-btn {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border: 1.5px solid #94a3b8 !important;
+      box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08) !important;
+    }
+    html:not(.dark) #photoViewerModal .pv-tool-btn:hover {
+      background: #f1f5f9 !important;
+      border-color: #475569 !important;
+    }
+    html:not(.dark) #photoViewerModal .pv-tool-btn.is-active {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%) !important;
+      color: #090d16 !important;
+      border: 1.5px solid #b45309 !important;
+    }
+    html:not(.dark) #photoViewerScrollContainer {
+      background-color: #0f172a !important;
+    }
   </style>
 </head>
 
@@ -1369,7 +1463,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.27</span>
+              <span id="appHeaderVersionBadge">v3.3.28</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-normal break-words max-w-full leading-snug" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -3649,43 +3743,89 @@
   </div>
 
   <!-- مودال بزرگ‌نمایی و مشاهده باکیفیت عکس الحاق‌شده (Photo Viewer Modal) -->
-  <div id="photoViewerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/90 backdrop-blur-md">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950/70">
-        <h3 id="photoViewerTitle" class="text-sm font-bold text-amber-400 flex items-center gap-2">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-          <span>مشاهده تصویر تجهیز</span>
-        </h3>
-        <div class="flex items-center gap-2">
-          <!-- دکمه زوم‌این (+) -->
-          <button type="button" onclick="zoomInPhotoViewer()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer" title="بزرگ‌نمایی (Zoom In)">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
-            <span class="hidden sm:inline">بزرگ‌نمایی</span>
-          </button>
-          <!-- دکمه زوم‌اوت (-) -->
-          <button type="button" onclick="zoomOutPhotoViewer()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer" title="کوچک‌نمایی (Zoom Out)">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M18 12H6"/></svg>
-            <span class="hidden sm:inline">کوچک‌نمایی</span>
-          </button>
+  <div id="photoViewerModal" onclick="if(event.target === this) closePhotoViewerModal()" class="hidden fixed inset-0 z-[1200] flex items-center justify-center p-1.5 sm:p-4 bg-slate-950/92 backdrop-blur-md">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-5xl w-full h-[94dvh] sm:h-[90dvh] overflow-hidden shadow-2xl flex flex-col">
+      <!-- سربرگ -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-b border-slate-800 bg-slate-950/80 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <h3 id="photoViewerTitle" class="text-xs sm:text-sm font-bold text-amber-400 flex items-center gap-1.5 shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <span>مشاهده تصویر</span>
+          </h3>
+          <span id="photoViewerInfo" class="text-[11px] sm:text-xs text-slate-300 bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-700 truncate">عکس تجهیز همراه با مُهر زمان</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- جابجایی بین چند تصویر گزارش (در صورت تعدد عکس) -->
+          <div id="photoViewerPrevNext" class="hidden items-center gap-1">
+            <button type="button" onclick="prevPhotoViewerImage()" class="min-h-[36px] px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer" title="تصویر قبلی">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+              <span class="hidden md:inline">قبلی</span>
+            </button>
+            <button type="button" onclick="nextPhotoViewerImage()" class="min-h-[36px] px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer" title="تصویر بعدی">
+              <span class="hidden md:inline">بعدی</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+          </div>
           <!-- دکمه دانلود عکس -->
-          <button type="button" onclick="downloadCurrentViewerPhoto()" class="px-3 py-1 bg-emerald-700/80 hover:bg-emerald-600 text-white border border-emerald-600 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow" title="دانلود تصویر">
+          <button type="button" onclick="downloadCurrentViewerPhoto()" class="min-h-[36px] px-2.5 sm:px-3 py-1 bg-emerald-700/85 hover:bg-emerald-600 text-white border border-emerald-500 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow" title="دانلود تصویر">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             <span class="hidden sm:inline">دانلود</span>
           </button>
-          <button type="button" onclick="closePhotoViewerModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition ml-1" title="بستن">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          <button type="button" onclick="closePhotoViewerModal()" class="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-300 hover:text-white p-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700 border border-slate-700 transition cursor-pointer" title="بستن" aria-label="بستن نمایشگر تصویر">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
         </div>
       </div>
-      <div id="photoViewerScrollContainer" class="p-2 sm:p-4 overflow-auto flex items-center justify-center bg-slate-950 min-h-[350px] max-h-[72vh] relative select-none">
-        <img id="photoViewerImg" src="" alt="عکس بزرگ" class="max-w-none transition-transform duration-150 object-contain rounded-lg shadow-xl origin-center" style="transform: scale(1);">
+
+      <!-- ناحیه تعاملی نمایش عکس (زوم نقطه‌ای، درگ و پینچ لمسی دو انگشتی) -->
+      <div id="photoViewerScrollContainer" dir="ltr" class="flex-1 min-h-0 overflow-hidden flex items-center justify-center bg-slate-950 relative select-none pv-cursor-zoom-in">
+        <img id="photoViewerImg" src="" alt="عکس بزرگ" draggable="false" class="max-w-full max-h-full w-auto h-auto object-contain rounded shadow-2xl origin-center select-none pointer-events-none pv-smooth-zoom" style="transform: translate3d(0px, 0px, 0) scale(1);">
+        <div id="photoViewerFocalRing" class="hidden pointer-events-none absolute w-14 h-14 -ml-7 -mt-7 rounded-full border-2 border-amber-400 shadow-[0_0_0_3px_rgba(15,23,42,0.75)] z-20"></div>
       </div>
-      <div class="px-4 py-2.5 bg-slate-950/80 border-t border-slate-800 flex justify-between items-center text-xs text-slate-300">
-        <span id="photoViewerInfo">عکس تجهیز همراه با مُهر زمان</span>
-        <div class="flex items-center gap-2">
-          <span id="photoViewerZoomIndicator" class="font-mono text-cyan-300 bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-800/60">100%</span>
-          <button type="button" onclick="resetPhotoZoom()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-bold transition">بازنشانی اندازه</button>
-          <button type="button" onclick="closePhotoViewerModal()" class="px-4 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-bold transition">بستن</button>
+
+      <!-- نوار ابزار ذره‌بین، دست جابجایی و کنترل‌های لمسی/دسکتاپ -->
+      <div class="px-3 sm:px-4 py-2.5 bg-slate-950/90 border-t border-slate-800 flex flex-col gap-2 shrink-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- ابزارهای تعاملی ذره‌بین +، ذره‌بین - و دست -->
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2" role="group" aria-label="ابزارهای بزرگ‌نمایی و جابجایی">
+            <button type="button" id="pvBtnZoomIn" onclick="setPhotoViewerMode('zoom-in')" aria-pressed="true" class="pv-tool-btn is-active min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer" title="ذره‌بین بزرگ‌نمایی روی نقطه دلخواه (کلیک روی عکس)">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" stroke-width="2.2"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-4.35-4.35M11 8v6M8 11h6"/>
+              </svg>
+              <span>ذره‌بین +</span>
+            </button>
+            <button type="button" id="pvBtnZoomOut" onclick="setPhotoViewerMode('zoom-out')" aria-pressed="false" class="pv-tool-btn min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer" title="ذره‌بین کوچک‌نمایی روی نقطه دلخواه (کلیک روی عکس)">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" stroke-width="2.2"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-4.35-4.35M8 11h6"/>
+              </svg>
+              <span>ذره‌بین -</span>
+            </button>
+            <button type="button" id="pvBtnHand" onclick="setPhotoViewerMode('hand')" aria-pressed="false" class="pv-tool-btn min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer" title="ابزار دست برای جابجایی روی عکس">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11.5V6.5a1.5 1.5 0 013 0V11m0-4.5V4.5a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V12m0-2.5a1.5 1.5 0 013 0v5.5a6 6 0 01-6 6h-2.5a5.5 5.5 0 01-4.8-2.8L4.9 14.3a1.5 1.5 0 012.6-1.5l1 1.7"/>
+              </svg>
+              <span>دست (جابجایی)</span>
+            </button>
+          </div>
+
+          <!-- کنترل گام زوم، درصد، بازنشانی و بستن -->
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button type="button" onclick="zoomOutPhotoViewer()" class="min-h-[40px] min-w-[40px] px-2.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-xl text-sm font-black transition flex items-center justify-center cursor-pointer" title="کوچک‌نمایی" aria-label="کوچک‌نمایی">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M18 12H6"/></svg>
+            </button>
+            <span id="photoViewerZoomIndicator" class="min-h-[40px] flex items-center justify-center font-mono text-xs font-bold text-cyan-300 bg-cyan-950/80 px-2.5 rounded-xl border border-cyan-800/60 min-w-[54px]">100%</span>
+            <button type="button" onclick="zoomInPhotoViewer()" class="min-h-[40px] min-w-[40px] px-2.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-xl text-sm font-black transition flex items-center justify-center cursor-pointer" title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+            </button>
+            <button type="button" onclick="resetPhotoZoom()" class="min-h-[40px] px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold transition cursor-pointer">بازنشانی (۱۰۰٪)</button>
+            <button type="button" onclick="closePhotoViewerModal()" class="min-h-[40px] px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold transition cursor-pointer hidden sm:inline-flex items-center">بستن</button>
+          </div>
+        </div>
+        <div class="text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-1">
+          <span>کلیک با ذره‌بین روی هر نقطه = زوم دقیق همان نقطه • ابزار دست / درگ = جابجایی • لمسی = زوم دو انگشتی و کشیدن</span>
         </div>
       </div>
     </div>

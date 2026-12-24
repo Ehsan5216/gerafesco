@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.27';
+var APP_VERSION = '3.3.28';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -4324,32 +4324,394 @@ function removeCapturedImage() {
   removeAllCapturedPhotos();
 }
 
-let _photoViewerScale = 1;
+const _pv = {
+  scale: 1,
+  minScale: 0.5,
+  maxScale: 8,
+  tx: 0,
+  ty: 0,
+  mode: 'zoom-in', // 'zoom-in' | 'zoom-out' | 'hand'
+  gallery: [],
+  galleryIndex: 0,
+  pointer: {
+    dragging: false,
+    hasMoved: false,
+    button: 0,
+    startX: 0,
+    startY: 0,
+    startTx: 0,
+    startTy: 0,
+  },
+  touch: {
+    mode: null,
+    startX: 0,
+    startY: 0,
+    startTx: 0,
+    startTy: 0,
+    hasMoved: false,
+    lastTapTime: 0,
+    lastTapX: 0,
+    lastTapY: 0,
+    pinchDist: 0,
+    pinchScale: 1,
+    pinchMidX: 0,
+    pinchMidY: 0,
+    pinchTx: 0,
+    pinchTy: 0,
+  },
+};
 
-function updatePhotoViewerZoomDisplay() {
+let _pvFocalRingTimer = null;
+
+function clampPhotoViewerTranslation(tx, ty, scale) {
+  const container = document.getElementById('photoViewerScrollContainer');
+  const img = document.getElementById('photoViewerImg');
+  if (!container || !img) return { tx: 0, ty: 0 };
+
+  const vw = container.clientWidth || 0;
+  const vh = container.clientHeight || 0;
+  const baseW = img.offsetWidth || 0;
+  const baseH = img.offsetHeight || 0;
+  if (vw <= 0 || vh <= 0 || baseW <= 0 || baseH <= 0 || scale <= 1.001) {
+    return { tx: 0, ty: 0 };
+  }
+
+  const scaledW = baseW * scale;
+  const scaledH = baseH * scale;
+  const maxTx = scaledW > vw ? (scaledW - vw) / 2 + 24 : 0;
+  const maxTy = scaledH > vh ? (scaledH - vh) / 2 + 24 : 0;
+
+  return {
+    tx: Math.max(-maxTx, Math.min(maxTx, tx)),
+    ty: Math.max(-maxTy, Math.min(maxTy, ty)),
+  };
+}
+
+function showPhotoViewerFocalRing(relX, relY) {
+  const ring = document.getElementById('photoViewerFocalRing');
+  if (!ring) return;
+  ring.style.left = `${relX}px`;
+  ring.style.top = `${relY}px`;
+  ring.classList.remove('hidden', 'pv-focal-animate');
+  void ring.offsetWidth;
+  ring.classList.add('pv-focal-animate');
+  if (_pvFocalRingTimer) clearTimeout(_pvFocalRingTimer);
+  _pvFocalRingTimer = setTimeout(() => {
+    ring.classList.add('hidden');
+    ring.classList.remove('pv-focal-animate');
+  }, 440);
+}
+
+function applyPhotoViewerTransform(immediate = false) {
   const img = document.getElementById('photoViewerImg');
   const indicator = document.getElementById('photoViewerZoomIndicator');
   if (img) {
-    img.style.transform = `scale(${_photoViewerScale})`;
+    img.classList.toggle('pv-dragging', Boolean(immediate));
+    img.classList.toggle('pv-smooth-zoom', !immediate);
+    img.style.transform = `translate3d(${_pv.tx}px, ${_pv.ty}px, 0) scale(${_pv.scale})`;
   }
   if (indicator) {
-    indicator.textContent = `${Math.round(_photoViewerScale * 100)}%`;
+    indicator.textContent = `${Math.round(_pv.scale * 100)}%`;
+  }
+}
+
+function updatePhotoViewerZoomDisplay() {
+  const clamped = clampPhotoViewerTranslation(_pv.tx, _pv.ty, _pv.scale);
+  _pv.tx = clamped.tx;
+  _pv.ty = clamped.ty;
+  applyPhotoViewerTransform(false);
+}
+
+function zoomPhotoViewerAtPoint(nextScale, clientX = null, clientY = null, showRing = false, immediate = false) {
+  const container = document.getElementById('photoViewerScrollContainer');
+  const clampedScale = Math.max(_pv.minScale, Math.min(_pv.maxScale, nextScale));
+  if (!container) {
+    _pv.scale = clampedScale;
+    applyPhotoViewerTransform(immediate);
+    return;
+  }
+
+  const cRect = container.getBoundingClientRect();
+  const cCx = cRect.left + cRect.width / 2;
+  const cCy = cRect.top + cRect.height / 2;
+  const targetX = clientX !== null ? clientX : cCx;
+  const targetY = clientY !== null ? clientY : cCy;
+
+  const dx = targetX - cCx;
+  const dy = targetY - cCy;
+  const oldScale = _pv.scale || 1;
+
+  const rawTx = dx - ((dx - _pv.tx) / oldScale) * clampedScale;
+  const rawTy = dy - ((dy - _pv.ty) / oldScale) * clampedScale;
+  const clamped = clampPhotoViewerTranslation(rawTx, rawTy, clampedScale);
+
+  _pv.scale = clampedScale;
+  _pv.tx = clamped.tx;
+  _pv.ty = clamped.ty;
+  applyPhotoViewerTransform(immediate);
+
+  if (showRing && cRect.width > 0 && cRect.height > 0) {
+    showPhotoViewerFocalRing(targetX - cRect.left, targetY - cRect.top);
+  }
+}
+
+function setPhotoViewerMode(mode) {
+  const validMode = (mode === 'zoom-out' || mode === 'hand') ? mode : 'zoom-in';
+  _pv.mode = validMode;
+
+  const btnMap = {
+    'zoom-in': document.getElementById('pvBtnZoomIn'),
+    'zoom-out': document.getElementById('pvBtnZoomOut'),
+    'hand': document.getElementById('pvBtnHand'),
+  };
+  Object.keys(btnMap).forEach((key) => {
+    const btn = btnMap[key];
+    if (!btn) return;
+    const active = key === validMode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+
+  const container = document.getElementById('photoViewerScrollContainer');
+  if (container) {
+    container.classList.remove('pv-cursor-zoom-in', 'pv-cursor-zoom-out', 'pv-cursor-hand', 'pv-cursor-grabbing');
+    if (validMode === 'zoom-in') container.classList.add('pv-cursor-zoom-in');
+    else if (validMode === 'zoom-out') container.classList.add('pv-cursor-zoom-out');
+    else container.classList.add('pv-cursor-hand');
   }
 }
 
 function zoomInPhotoViewer() {
-  _photoViewerScale = Math.min(5, _photoViewerScale + 0.25);
-  updatePhotoViewerZoomDisplay();
+  const nextScale = Math.min(_pv.maxScale, _pv.scale < 1 ? 1 : _pv.scale * 1.35);
+  zoomPhotoViewerAtPoint(nextScale, null, null, false, false);
 }
 
 function zoomOutPhotoViewer() {
-  _photoViewerScale = Math.max(0.5, _photoViewerScale - 0.25);
-  updatePhotoViewerZoomDisplay();
+  const nextScale = Math.max(_pv.minScale, _pv.scale / 1.35);
+  zoomPhotoViewerAtPoint(nextScale, null, null, false, false);
 }
 
 function resetPhotoZoom() {
-  _photoViewerScale = 1;
-  updatePhotoViewerZoomDisplay();
+  _pv.scale = 1;
+  _pv.tx = 0;
+  _pv.ty = 0;
+  applyPhotoViewerTransform(false);
+}
+
+function ensurePhotoViewerEventsBound() {
+  const container = document.getElementById('photoViewerScrollContainer');
+  if (!container || container.dataset.pvBound === '1') return;
+  container.dataset.pvBound = '1';
+
+  container.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 && e.button !== 1) return;
+    e.preventDefault();
+    _pv.pointer.dragging = true;
+    _pv.pointer.hasMoved = false;
+    _pv.pointer.button = e.button;
+    _pv.pointer.startX = e.clientX;
+    _pv.pointer.startY = e.clientY;
+    _pv.pointer.startTx = _pv.tx;
+    _pv.pointer.startTy = _pv.ty;
+    if (_pv.mode === 'hand' || e.button === 1) {
+      container.classList.add('pv-cursor-grabbing');
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!_pv.pointer.dragging) return;
+    const dx = e.clientX - _pv.pointer.startX;
+    const dy = e.clientY - _pv.pointer.startY;
+    if (!_pv.pointer.hasMoved && Math.hypot(dx, dy) >= 6) {
+      _pv.pointer.hasMoved = true;
+      container.classList.add('pv-cursor-grabbing');
+    }
+    if (_pv.pointer.hasMoved || _pv.mode === 'hand' || _pv.pointer.button === 1) {
+      const clamped = clampPhotoViewerTranslation(_pv.pointer.startTx + dx, _pv.pointer.startTy + dy, _pv.scale);
+      _pv.tx = clamped.tx;
+      _pv.ty = clamped.ty;
+      applyPhotoViewerTransform(true);
+    }
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (!_pv.pointer.dragging) return;
+    const wasMoved = _pv.pointer.hasMoved;
+    const btn = _pv.pointer.button;
+    _pv.pointer.dragging = false;
+    _pv.pointer.hasMoved = false;
+    container.classList.remove('pv-cursor-grabbing');
+    applyPhotoViewerTransform(false);
+
+    if (!wasMoved && btn === 0 && container.contains(e.target)) {
+      if (_pv.mode === 'zoom-in') {
+        zoomPhotoViewerAtPoint(Math.min(_pv.maxScale, _pv.scale * 1.45), e.clientX, e.clientY, true, false);
+      } else if (_pv.mode === 'zoom-out') {
+        zoomPhotoViewerAtPoint(Math.max(_pv.minScale, _pv.scale / 1.45), e.clientX, e.clientY, true, false);
+      }
+    }
+  });
+
+  container.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.18 : (1 / 1.18);
+    zoomPhotoViewerAtPoint(_pv.scale * factor, e.clientX, e.clientY, false, true);
+  }, { passive: false });
+
+  container.addEventListener('touchstart', (e) => {
+    if (e.cancelable) e.preventDefault();
+    if (e.touches.length === 2) {
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      _pv.touch.mode = 'pinch';
+      _pv.touch.hasMoved = true;
+      _pv.touch.pinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+      _pv.touch.pinchMidX = (t0.clientX + t1.clientX) / 2;
+      _pv.touch.pinchMidY = (t0.clientY + t1.clientY) / 2;
+      _pv.touch.pinchScale = _pv.scale;
+      _pv.touch.pinchTx = _pv.tx;
+      _pv.touch.pinchTy = _pv.ty;
+    } else if (e.touches.length === 1) {
+      const t = e.touches[0];
+      _pv.touch.mode = 'pan';
+      _pv.touch.startX = t.clientX;
+      _pv.touch.startY = t.clientY;
+      _pv.touch.startTx = _pv.tx;
+      _pv.touch.startTy = _pv.ty;
+      _pv.touch.hasMoved = false;
+    }
+  }, { passive: false });
+
+  container.addEventListener('touchmove', (e) => {
+    if (e.cancelable) e.preventDefault();
+    if (e.touches.length === 2) {
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const curDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY) || 1;
+      const curMidX = (t0.clientX + t1.clientX) / 2;
+      const curMidY = (t0.clientY + t1.clientY) / 2;
+      const nextScale = Math.max(
+        _pv.minScale,
+        Math.min(_pv.maxScale, _pv.touch.pinchScale * (curDist / (_pv.touch.pinchDist || 1)))
+      );
+
+      const cRect = container.getBoundingClientRect();
+      const cCx = cRect.left + cRect.width / 2;
+      const cCy = cRect.top + cRect.height / 2;
+      const prevDx = _pv.touch.pinchMidX - cCx;
+      const prevDy = _pv.touch.pinchMidY - cCy;
+      const curDx = curMidX - cCx;
+      const curDy = curMidY - cCy;
+
+      const rawTx = curDx - ((prevDx - _pv.touch.pinchTx) / (_pv.touch.pinchScale || 1)) * nextScale;
+      const rawTy = curDy - ((prevDy - _pv.touch.pinchTy) / (_pv.touch.pinchScale || 1)) * nextScale;
+      const clamped = clampPhotoViewerTranslation(rawTx, rawTy, nextScale);
+
+      _pv.scale = nextScale;
+      _pv.tx = clamped.tx;
+      _pv.ty = clamped.ty;
+      applyPhotoViewerTransform(true);
+    } else if (e.touches.length === 1 && _pv.touch.mode === 'pan') {
+      const t = e.touches[0];
+      const dx = t.clientX - _pv.touch.startX;
+      const dy = t.clientY - _pv.touch.startY;
+      if (!_pv.touch.hasMoved && Math.hypot(dx, dy) >= 6) {
+        _pv.touch.hasMoved = true;
+      }
+      if (_pv.touch.hasMoved) {
+        const clamped = clampPhotoViewerTranslation(_pv.touch.startTx + dx, _pv.touch.startTy + dy, _pv.scale);
+        _pv.tx = clamped.tx;
+        _pv.ty = clamped.ty;
+        applyPhotoViewerTransform(true);
+      }
+    }
+  }, { passive: false });
+
+  const handleTouchEndOrCancel = (e) => {
+    if (e.touches.length === 1 && _pv.touch.mode === 'pinch') {
+      _pv.touch.mode = 'pan';
+      _pv.touch.startX = e.touches[0].clientX;
+      _pv.touch.startY = e.touches[0].clientY;
+      _pv.touch.startTx = _pv.tx;
+      _pv.touch.startTy = _pv.ty;
+      _pv.touch.hasMoved = true;
+      return;
+    }
+
+    if (e.touches.length === 0) {
+      const wasTap = _pv.touch.mode === 'pan' && !_pv.touch.hasMoved;
+      const tapX = _pv.touch.startX;
+      const tapY = _pv.touch.startY;
+      _pv.touch.mode = null;
+      _pv.touch.hasMoved = false;
+      applyPhotoViewerTransform(false);
+
+      if (wasTap) {
+        if (_pv.mode === 'zoom-in') {
+          zoomPhotoViewerAtPoint(Math.min(_pv.maxScale, _pv.scale * 1.45), tapX, tapY, true, false);
+        } else if (_pv.mode === 'zoom-out') {
+          zoomPhotoViewerAtPoint(Math.max(_pv.minScale, _pv.scale / 1.45), tapX, tapY, true, false);
+        } else {
+          const now = Date.now();
+          if (now - _pv.touch.lastTapTime < 320 && Math.hypot(tapX - _pv.touch.lastTapX, tapY - _pv.touch.lastTapY) < 42) {
+            if (_pv.scale > 1.05) {
+              resetPhotoZoom();
+            } else {
+              zoomPhotoViewerAtPoint(2.4, tapX, tapY, true, false);
+            }
+            _pv.touch.lastTapTime = 0;
+          } else {
+            _pv.touch.lastTapTime = now;
+            _pv.touch.lastTapX = tapX;
+            _pv.touch.lastTapY = tapY;
+          }
+        }
+      }
+    }
+  };
+
+  container.addEventListener('touchend', handleTouchEndOrCancel, { passive: false });
+  container.addEventListener('touchcancel', handleTouchEndOrCancel, { passive: false });
+}
+
+function updatePhotoViewerGalleryUi() {
+  const prevNext = document.getElementById('photoViewerPrevNext');
+  if (prevNext) {
+    if (_pv.gallery.length > 1) {
+      prevNext.classList.remove('hidden');
+      prevNext.classList.add('flex');
+    } else {
+      prevNext.classList.add('hidden');
+      prevNext.classList.remove('flex');
+    }
+  }
+}
+
+function showPhotoViewerGalleryIndex(newIdx) {
+  if (!_pv.gallery || _pv.gallery.length === 0) return;
+  const total = _pv.gallery.length;
+  const idx = ((newIdx % total) + total) % total;
+  _pv.galleryIndex = idx;
+  const img = document.getElementById('photoViewerImg');
+  const info = document.getElementById('photoViewerInfo');
+  if (img) {
+    img.src = _pv.gallery[idx] || '';
+  }
+  if (info) {
+    info.textContent = total > 1
+      ? `تصویر شماره ${idx + 1} از ${total}`
+      : 'تصویر تجهیز و محیط کار';
+  }
+  resetPhotoZoom();
+  updatePhotoViewerGalleryUi();
+}
+
+function prevPhotoViewerImage() {
+  showPhotoViewerGalleryIndex(_pv.galleryIndex - 1);
+}
+
+function nextPhotoViewerImage() {
+  showPhotoViewerGalleryIndex(_pv.galleryIndex + 1);
 }
 
 function downloadCurrentViewerPhoto() {
@@ -4368,17 +4730,35 @@ function downloadCurrentViewerPhoto() {
   showToast('تصویر با موفقیت دانلود شد', 'success');
 }
 
-function openPhotoViewerModal(target) {
+function openPhotoViewerModal(target, photoIdx = null) {
   let src = '';
   let indexStr = '';
-  if (typeof target === 'number' || (!isNaN(target) && typeof target === 'string' && !target.startsWith('data:'))) {
+  let gallery = [];
+  let galleryIdx = 0;
+
+  if (typeof target === 'number' || (!isNaN(target) && typeof target === 'string' && !target.startsWith('data:') && !target.startsWith('http') && !target.startsWith('/'))) {
     const idx = parseInt(target, 10);
     const images = window.AppState.capturedImages || [];
-    src = images[idx] || '';
-    indexStr = `تصویر شماره ${idx + 1} از ${images.length}`;
+    gallery = images.slice();
+    galleryIdx = Math.max(0, Math.min(images.length - 1, idx));
+    src = images[galleryIdx] || '';
+    indexStr = images.length > 1 ? `تصویر شماره ${galleryIdx + 1} از ${images.length}` : 'تصویر تجهیز و محیط کار';
   } else {
     src = target;
-    indexStr = 'تصویر تجهیز و محیط کار';
+    const detailPhotos = Array.isArray(window._currentDetailPhotos) ? window._currentDetailPhotos : [];
+    if (detailPhotos.length > 0 && typeof photoIdx === 'number' && detailPhotos[photoIdx]) {
+      gallery = detailPhotos.slice();
+      galleryIdx = photoIdx;
+      indexStr = detailPhotos.length > 1
+        ? `تصویر شماره ${photoIdx + 1} از ${detailPhotos.length}`
+        : 'تصویر تجهیز و محیط کار';
+    } else {
+      gallery = src ? [src] : [];
+      galleryIdx = 0;
+      indexStr = typeof photoIdx === 'number'
+        ? `تصویر شماره ${photoIdx + 1}`
+        : 'تصویر تجهیز و محیط کار';
+    }
   }
 
   const modal = document.getElementById('photoViewerModal');
@@ -4386,9 +4766,13 @@ function openPhotoViewerModal(target) {
   const info = document.getElementById('photoViewerInfo');
 
   if (modal && img && src) {
+    ensurePhotoViewerEventsBound();
+    _pv.gallery = gallery;
+    _pv.galleryIndex = galleryIdx;
     img.src = src;
-    _photoViewerScale = 1;
-    updatePhotoViewerZoomDisplay();
+    resetPhotoZoom();
+    setPhotoViewerMode('zoom-in');
+    updatePhotoViewerGalleryUi();
     if (info) info.textContent = indexStr;
     modal.classList.remove('hidden');
   }
@@ -4399,7 +4783,11 @@ function closePhotoViewerModal() {
   const img = document.getElementById('photoViewerImg');
   if (modal) modal.classList.add('hidden');
   if (img) img.src = '';
-  _photoViewerScale = 1;
+  _pv.pointer.dragging = false;
+  _pv.touch.mode = null;
+  _pv.gallery = [];
+  _pv.galleryIndex = 0;
+  resetPhotoZoom();
 }
 
 // انتشار سراسری توابع مدیریت عکس‌ها در window
@@ -4412,6 +4800,9 @@ window.closePhotoViewerModal = closePhotoViewerModal;
 window.zoomInPhotoViewer = zoomInPhotoViewer;
 window.zoomOutPhotoViewer = zoomOutPhotoViewer;
 window.resetPhotoZoom = resetPhotoZoom;
+window.setPhotoViewerMode = setPhotoViewerMode;
+window.prevPhotoViewerImage = prevPhotoViewerImage;
+window.nextPhotoViewerImage = nextPhotoViewerImage;
 window.downloadCurrentViewerPhoto = downloadCurrentViewerPhoto;
 
 // ==========================================
@@ -5725,7 +6116,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.27 called');
+  console.log('resetGraphForm v3.3.28 called');
   
   const safeSet = (id, val) => {
     try {
@@ -9096,6 +9487,7 @@ function showDetailModal(id) {
   const photosList = Array.isArray(record.photos) && record.photos.length > 0
     ? record.photos
     : (record.photo ? [record.photo] : []);
+  window._currentDetailPhotos = photosList;
 
   let photosHtml = '';
   if (photosList.length > 0) {
@@ -13225,6 +13617,13 @@ window.selectAssemblyWarehouseItem = selectAssemblyWarehouseItem;
 window.clearAssemblySelection = clearAssemblySelection;
 window.openPhotoViewerModal = openPhotoViewerModal;
 window.closePhotoViewerModal = closePhotoViewerModal;
+window.setPhotoViewerMode = setPhotoViewerMode;
+window.zoomInPhotoViewer = zoomInPhotoViewer;
+window.zoomOutPhotoViewer = zoomOutPhotoViewer;
+window.resetPhotoZoom = resetPhotoZoom;
+window.prevPhotoViewerImage = prevPhotoViewerImage;
+window.nextPhotoViewerImage = nextPhotoViewerImage;
+window.downloadCurrentViewerPhoto = downloadCurrentViewerPhoto;
 window.removeSinglePhoto = removeSinglePhoto;
 window.removeAllCapturedPhotos = removeAllCapturedPhotos;
 window.removeCapturedImage = removeCapturedImage;
