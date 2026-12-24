@@ -41,7 +41,7 @@ interface AdminSession {
   permissions: AdminPermissions;
 }
 
-const APP_VERSION = '3.3.28';
+const APP_VERSION = '3.3.29';
 const ORG_STRUCTURE_VERSION = 'v3_telecom_tech_workshops';
 
 const DEFAULT_SUPERVISIONS = [
@@ -1063,7 +1063,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
           );
         }
 
-        // ۲. نصب قطعه روی اسلات خالی انتخاب‌شده (AU-0000) در ASSET ID تجهیز محل
+        // ۲. نصب قطعه روی اسلات انتخاب‌شده (خالی AU-0000 یا دارای Rebuildable ID) در ASSET ID تجهیز محل
         const targetEqAsset = sStr(rep.asset, 200);
         if (targetEqAsset) {
           const targetRowsRes = await db
@@ -1073,29 +1073,26 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
             .bind(targetEqAsset, targetEqAsset)
             .all<{ id: string; asset: string; asset_short: string; rebuildable: string; description: string; supervision: string; unit: string }>();
           const targetList = targetRowsRes.results || [];
-          const exactEmptySlot = rep.assetRecordId
-            ? targetList.find(
-                (r) =>
-                  r.id === rep.assetRecordId &&
-                  ['', 'au-0000', 'au-00000'].includes(r.rebuildable.trim().toLowerCase())
-              )
+          const exactSlot = rep.assetRecordId
+            ? targetList.find((r) => r.id === rep.assetRecordId)
             : undefined;
-          const emptySlot =
-            exactEmptySlot ||
-            targetList.find((r) => ['', 'au-0000', 'au-00000'].includes(r.rebuildable.trim().toLowerCase()));
+          const emptySlot = targetList.find((r) =>
+            ['', 'au-0000', 'au-00000'].includes(r.rebuildable.trim().toLowerCase())
+          );
+          const targetSlot = exactSlot || emptySlot;
 
-          if (emptySlot) {
+          if (targetSlot) {
             assetUpdateStmts.push(
               db
                 .prepare("UPDATE assets SET rebuildable = ?, description = COALESCE(NULLIF(description, ''), ?) WHERE id = ?")
-                .bind(partCode, partDesc, emptySlot.id)
+                .bind(partCode, partDesc, targetSlot.id)
             );
             replacedAssets.push({
-              id: emptySlot.id,
-              asset: emptySlot.asset,
-              oldRebuildable: emptySlot.rebuildable,
+              id: targetSlot.id,
+              asset: targetSlot.asset,
+              oldRebuildable: targetSlot.rebuildable,
               newRebuildable: partCode,
-              newAssetId: emptySlot.asset,
+              newAssetId: targetSlot.asset,
               warehouseAssetId: warehouseSrcId,
               newDescription: partDesc,
             });

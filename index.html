@@ -1367,6 +1367,50 @@
     html:not(.dark) #photoViewerScrollContainer {
       background-color: #0f172a !important;
     }
+
+    /* هایلایت قرمز و پیام خطای احتمالی تداخل مونتاژ در جدول گزارش‌های مدیران */
+    #reportsMainTable tbody tr.report-conflict-row > td {
+      background-color: rgba(127, 29, 29, 0.36) !important;
+      border-bottom-color: rgba(244, 63, 94, 0.45) !important;
+    }
+    #reportsMainTable tbody tr.report-conflict-row:hover > td {
+      background-color: rgba(153, 27, 27, 0.48) !important;
+    }
+    #reportsMainTable tbody tr.report-conflict-row > td:first-child {
+      border-right: 4px solid #f43f5e !important;
+    }
+    #reportsMainTable tbody tr.report-conflict-row > td.sticky {
+      background-color: #450a0a !important;
+    }
+    html:not(.dark) #reportsMainTable tbody tr.report-conflict-row > td {
+      background-color: #fee2e2 !important;
+      color: #7f1d1d !important;
+      border-bottom-color: #fca5a5 !important;
+    }
+    html:not(.dark) #reportsMainTable tbody tr.report-conflict-row:hover > td {
+      background-color: #fecaca !important;
+    }
+    html:not(.dark) #reportsMainTable tbody tr.report-conflict-row > td:first-child {
+      border-right: 4px solid #dc2626 !important;
+    }
+    html:not(.dark) #reportsMainTable tbody tr.report-conflict-row > td.sticky {
+      background-color: #fecaca !important;
+    }
+    html:not(.dark) .report-conflict-badge {
+      background-color: #fef2f2 !important;
+      border-color: #ef4444 !important;
+      color: #991b1b !important;
+    }
+    html:not(.dark) #reportsConflictSummaryBanner {
+      background-color: #fef2f2 !important;
+      border-color: #ef4444 !important;
+      color: #991b1b !important;
+    }
+    html:not(.dark) #assemblyOccupiedSlotWarning {
+      background-color: #fef2f2 !important;
+      border-color: #ef4444 !important;
+      color: #991b1b !important;
+    }
   </style>
 </head>
 
@@ -1463,7 +1507,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.28</span>
+              <span id="appHeaderVersionBadge">v3.3.29</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-normal break-words max-w-full leading-snug" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -1862,6 +1906,7 @@
                 </button>
               </div>
             </div>
+            <div id="assemblyOccupiedSlotWarning" class="hidden p-2.5 rounded-xl bg-rose-950/75 border border-rose-500/70 text-[11px] font-bold text-rose-200 leading-relaxed break-words whitespace-normal"></div>
             <p class="text-[11px] text-cyan-200/80 leading-relaxed break-words whitespace-normal">
               در فعالیت مونتاژ، قطعه قابل بازسازی (Rebuildable ID) از انبارک بخش انتخاب و به این تجهیز منتقل می‌شود و از موجودی انبارک کسر می‌گردد.
             </p>
@@ -2375,6 +2420,11 @@
             </button>
           </div>
         </div>
+      </div>
+
+      <div id="reportsConflictSummaryBanner" class="hidden mb-3 p-3 rounded-xl bg-rose-950/80 border border-rose-500/70 text-xs font-bold text-rose-200 flex items-start gap-2 leading-relaxed shadow-md">
+        <span class="shrink-0 text-sm">⚠️</span>
+        <span id="reportsConflictSummaryText"></span>
       </div>
 
       <!-- جدول ریسپانسیو گزارش‌ها با سربرگ ثابت، اسکرول عمودی و نوار انتقال افقی زیر سربرگ -->

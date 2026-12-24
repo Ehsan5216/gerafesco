@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.28';
+var APP_VERSION = '3.3.29';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -2016,6 +2016,10 @@ function collectRebuildableReplacements(activities, defaultAsett, defaultRebuild
         rebuildable: rebCode,
         oldRebuildable: rebCode,
         oldDescription,
+        slotRebuildable: String(c.slotRebuildable || '').trim(),
+        previousRebuildable: String(c.previousRebuildable || '').trim(),
+        previousRebuildableDesc: String(c.previousRebuildableDesc || '').trim(),
+        occupiedSlotConflict: Boolean(c.occupiedSlotConflict),
         newAssetId: assetName,
         newRebuildable: '',
         transferredToWarehouse: false,
@@ -2120,13 +2124,14 @@ function applyLocalAssetReplacements(replacements) {
           const targetRows = window.AppState.assetRecords.filter(
             (a) => norm(a.asset) === targetNormEq || (a.assetShort && norm(a.assetShort) === targetNormEq)
           );
-          const exactEmptySlot = recId
-            ? targetRows.find((a) => String(a.id) === recId && ['', 'au-0000', 'au-00000'].includes(norm(a.rebuildable)))
+          const exactSlot = recId
+            ? targetRows.find((a) => String(a.id) === recId)
             : null;
-          const emptySlot = exactEmptySlot || targetRows.find((a) => ['', 'au-0000', 'au-00000'].includes(norm(a.rebuildable)));
-          if (emptySlot) {
-            emptySlot.rebuildable = partCode;
-            if (!emptySlot.description && srcDesc) emptySlot.description = srcDesc;
+          const emptySlot = targetRows.find((a) => ['', 'au-0000', 'au-00000'].includes(norm(a.rebuildable)));
+          const targetSlot = exactSlot || emptySlot;
+          if (targetSlot) {
+            targetSlot.rebuildable = partCode;
+            if (!targetSlot.description && srcDesc) targetSlot.description = srcDesc;
             changed += 1;
           } else {
             const tpl = targetRows[0];
@@ -2311,17 +2316,17 @@ function refreshRebuildableOptionsForActivity() {
   const hasRealNonEmptyOption = realOptions.some((o) => !isEmptyRebuildableSlotValue(o.value));
 
   let firstEnabledOpt = null;
+  let firstEmptyOpt = null;
   realOptions.forEach((opt) => {
     const val = String(opt.value || '').trim();
     const desc = String(opt.getAttribute('data-desc') || '').trim();
     const isEmpty = isEmptyRebuildableSlotValue(val);
-    const disableForAssembly = isAssemblyActive && !isEmpty;
     const disableForDisassembly = isDisassemblyActive && isEmpty;
-    const shouldDisable = disableForAssembly || disableForDisassembly;
+    const shouldDisable = disableForDisassembly;
     opt.disabled = shouldDisable;
     const baseLabel = desc ? `${val} - ${desc}` : val;
-    if (disableForAssembly) {
-      opt.textContent = `${baseLabel} (پر - غیرقابل مونتاژ)`;
+    if (isAssemblyActive && !isEmpty) {
+      opt.textContent = `${baseLabel} (دارای قطعه قبلی - ثبت با هشدار تداخل)`;
     } else if (disableForDisassembly) {
       opt.textContent = `${baseLabel} (خالی - غیرقابل دمونتاژ)`;
     } else {
@@ -2330,21 +2335,24 @@ function refreshRebuildableOptionsForActivity() {
     if (!shouldDisable && !firstEnabledOpt) {
       firstEnabledOpt = opt;
     }
+    if (!shouldDisable && isEmpty && !firstEmptyOpt) {
+      firstEmptyOpt = opt;
+    }
   });
 
   const currentOpt = select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
   if (currentOpt && currentOpt.disabled) {
-    select.value = firstEnabledOpt ? firstEnabledOpt.value : '';
-  } else if (!select.value && firstEnabledOpt) {
-    select.value = firstEnabledOpt.value;
+    select.value = (isAssemblyActive ? (firstEmptyOpt || firstEnabledOpt) : firstEnabledOpt)?.value || '';
+  } else if (!select.value && (firstEmptyOpt || firstEnabledOpt)) {
+    select.value = (isAssemblyActive ? (firstEmptyOpt || firstEnabledOpt) : firstEnabledOpt).value;
   } else if (isDisassemblyActive && currentOpt && isEmptyRebuildableSlotValue(currentOpt.value) && firstEnabledOpt) {
     select.value = firstEnabledOpt.value;
   }
 
   const badge = document.getElementById('rebuildableStatusBadge');
-  if (isAssemblyActive && !firstEnabledOpt && badge) {
-    badge.className = 'text-[10px] text-amber-300 font-bold bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
-    badge.textContent = `⚠️ هیچ اسلات خالی (AU-0000) برای مونتاژ در این تجهیز یافت نشد (${realOptions.length} قطعه نمایش داده شد)`;
+  if (isAssemblyActive && !firstEmptyOpt && firstEnabledOpt && badge) {
+    badge.className = 'text-[10px] text-rose-200 font-bold bg-rose-950/75 px-2.5 py-1 rounded-lg border border-rose-500/60 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
+    badge.textContent = `⚠️ اسلات خالی (AU-0000) نیست — مونتاژ روی قطعه فعلی با هشدار تداخل مجاز است`;
   } else if (isDisassemblyActive && !hasRealNonEmptyOption && badge) {
     badge.className = 'text-[10px] text-amber-300 font-bold bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
     badge.textContent = `⚠️ این تجهیز در حال حاضر خالی (AU-0000) است و قطعه فعالی برای دمونتاژ ندارد`;
@@ -2504,11 +2512,6 @@ function addSelectedActivity() {
   const conditionalFields = {};
 
   if (val === 'مونتاژ تجهیزات') {
-    if (!isEmptyRebuildableSlotValue(rebuildableVal)) {
-      showToast('⚠️ در فعالیت مونتاژ تجهیزات، برای ASSET ID محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.', 'error');
-      return;
-    }
-
     const asmSel = window._activeAssemblySelection;
     if (!asmSel || !asmSel.rebuildable || !asmSel.warehouseAssetId) {
       showToast('⚠️ لطفاً قطعه قابل بازسازی (Rebuildable ID) را از موجودی انبارک بخش انتخاب فرمایید.', 'warning');
@@ -2522,12 +2525,16 @@ function addSelectedActivity() {
     const assetFromOpt = selOptMeta ? (selOptMeta.getAttribute('data-asset') || '').trim() : '';
     const asettInputVal = (document.getElementById('asettInput')?.value || '').trim();
     const resolvedFieldAsset = assetFromOpt || asettInputVal;
+    const isOccupiedSlot = !isEmptyRebuildableSlotValue(rebuildableVal);
 
     const whDesc = asmSel.warehouseUnit ? `انبارک ${asmSel.warehouseUnit}` : 'انبارک بخش';
     conditionalFields.actionType = 'مونتاژ تجهیزات';
     conditionalFields.asset = resolvedFieldAsset;
     if (assetRecordId) conditionalFields.assetRecordId = assetRecordId;
     conditionalFields.slotRebuildable = rebuildableVal;
+    conditionalFields.previousRebuildable = isOccupiedSlot ? rebuildableVal : '';
+    if (isOccupiedSlot && rebuildableDesc) conditionalFields.previousRebuildableDesc = rebuildableDesc;
+    conditionalFields.occupiedSlotConflict = isOccupiedSlot;
     conditionalFields.rebuildable = asmSel.rebuildable;
     conditionalFields.oldRebuildable = asmSel.rebuildable;
     if (asmSel.description) conditionalFields.oldRebuildableDesc = asmSel.description;
@@ -2818,6 +2825,9 @@ function renderAddedActivitiesList() {
           const whCodeDisplay = act.conditionalFields.warehouseAssetId;
           const targetEquipDisplay = act.conditionalFields.asset || act.asett || '';
           detailPills += `<span class="inline-flex flex-wrap max-w-full whitespace-normal break-words text-right leading-relaxed items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-950/80 border border-cyan-500/60 text-[11px] font-bold text-cyan-200">کسر از انبارک <span class="font-mono text-amber-300">${escapeHtml(whCodeDisplay)}</span> (${escapeHtml(whDesc)}) ← مونتاژ${targetEquipDisplay ? ` در <span class="font-mono text-emerald-300">${escapeHtml(targetEquipDisplay)}</span>` : ''}</span>`;
+          if (act.conditionalFields.previousRebuildable) {
+            detailPills += `<span class="inline-flex flex-wrap max-w-full whitespace-normal break-words text-right leading-relaxed items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-950/85 border border-rose-500/70 text-[11px] font-bold text-rose-200">⚠️ تداخل احتمالی: جایگزینی روی قطعه قبلی <span class="font-mono text-amber-300">${escapeHtml(act.conditionalFields.previousRebuildable)}</span> بدون دمونتاژ</span>`;
+          }
         } else if (act.conditionalFields.transferredToWarehouse) {
           const whDesc = act.conditionalFields.warehouseDescription || 'انبارک قسمت';
           const trLabel = act.conditionalFields.transferLabel || 'انتقال به انبارک بخش';
@@ -4942,12 +4952,7 @@ async function handleRebuildableQrCodeDetected(cleanCode) {
   // ۲. در صورت تطبیق در گزینه‌های فعلی، سریعاً انتخاب و جزئیات به‌روزرسانی شود
   if (matchedOption && select) {
     const actTypeQr = document.getElementById('activityTypeSelect')?.value || '';
-    const isAssemblyActive = actTypeQr === 'مونتاژ تجهیزات';
     const isDisassemblyActive = actTypeQr === 'دمونتاژ تجهیزات';
-    if (isAssemblyActive && (matchedOption.disabled || !isEmptyRebuildableSlotValue(matchedOption.value))) {
-      showToast('⚠️ در فعالیت مونتاژ، برای تجهیز محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.', 'warning');
-      return;
-    }
     if (isDisassemblyActive && (matchedOption.disabled || isEmptyRebuildableSlotValue(matchedOption.value))) {
       showToast('⚠️ در فعالیت دمونتاژ، اسلات خالی (AU-0000) قابل انتخاب نیست. لطفاً Rebuildable اصلی تجهیز را انتخاب فرمایید.', 'warning');
       return;
@@ -5545,6 +5550,7 @@ async function syncRebuildablesForAsett(asettVal) {
       const hasRealNonEmptyOption = uniqueRebuildables.some((m) => !isEmptyRebuildableSlotValue((m.rebuildable || '').trim()));
       let optionsHtml = '';
       let firstEnabledVal = '';
+      let firstEmptyVal = '';
       let firstRealVal = '';
       uniqueRebuildables.forEach((m, idx) => {
         const desc = (m.description || '').trim();
@@ -5554,18 +5560,22 @@ async function syncRebuildablesForAsett(asettVal) {
         const assetVal = String(m.asset || matchedRecords[0]?.asset || asett).trim();
         const assetShortVal = getAssetDisplayShort(m) || assetVal;
         const isAu0000 = isEmptyRebuildableSlotValue(idVal);
-        const disableForAsm = isAssemblyActive && !isAu0000;
         const disableForDis = isDisassemblyActive && isAu0000;
-        const isDisabled = disableForAsm || disableForDis;
+        const isDisabled = disableForDis;
         if (!isDisabled && !firstEnabledVal) firstEnabledVal = idVal;
+        if (!isDisabled && isAu0000 && !firstEmptyVal) firstEmptyVal = idVal;
         if (!isAu0000 && !firstRealVal) firstRealVal = idVal;
         const label = desc ? `${idVal} - ${desc}` : idVal;
-        const suffixNote = disableForAsm ? ' (پر - غیرقابل مونتاژ)' : (disableForDis ? ' (خالی - غیرقابل دمونتاژ)' : '');
+        const suffixNote = (isAssemblyActive && !isAu0000)
+          ? ' (دارای قطعه قبلی - ثبت با هشدار تداخل)'
+          : (disableForDis ? ' (خالی - غیرقابل دمونتاژ)' : '');
         optionsHtml += `<option value="${escapeHtml(idVal)}" ${isDisabled ? 'disabled' : ''} data-id="${escapeHtml(recId)}" data-asset="${escapeHtml(assetVal)}" data-asset-short="${escapeHtml(assetShortVal)}" data-desc="${escapeHtml(desc)}" data-unit="${escapeHtml(unitLabel)}" data-idx="${idx}">${escapeHtml(label)}${suffixNote}</option>`;
       });
       select.innerHTML = optionsHtml;
 
-      if (isAssemblyActive || isDisassemblyActive) {
+      if (isAssemblyActive) {
+        select.value = firstEmptyVal || firstEnabledVal || '';
+      } else if (isDisassemblyActive) {
         select.value = firstEnabledVal || '';
       } else if (firstRealVal) {
         select.value = firstRealVal;
@@ -5580,9 +5590,9 @@ async function syncRebuildablesForAsett(asettVal) {
       const matchedShortNames = Array.from(new Set(matchedRecords.map(m => getAssetDisplayShort(m)).filter(Boolean)));
       const matchedAssetDisplay = matchedShortNames.join(' / ') || asett;
       if (badge) {
-        if (isAssemblyActive && !firstEnabledVal) {
-          badge.className = 'text-[10px] text-amber-300 font-bold bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
-          badge.textContent = `⚠️ هیچ اسلات خالی (AU-0000) برای مونتاژ یافت نشد (${uniqueRebuildables.length} قطعه)`;
+        if (isAssemblyActive && !firstEmptyVal && firstEnabledVal) {
+          badge.className = 'text-[10px] text-rose-200 font-bold bg-rose-950/75 px-2.5 py-1 rounded-lg border border-rose-500/60 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
+          badge.textContent = `⚠️ اسلات خالی (AU-0000) نیست — مونتاژ روی قطعه فعلی با هشدار تداخل مجاز است`;
         } else if (isDisassemblyActive && !hasRealNonEmptyOption) {
           badge.className = 'text-[10px] text-amber-300 font-bold bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
           badge.textContent = `⚠️ این تجهیز خالی (AU-0000) است و قطعه فعالی برای دمونتاژ ندارد`;
@@ -5695,11 +5705,17 @@ function renderRebuildableDropdownList() {
     const val = (opt.value || '').trim();
     const desc = (opt.getAttribute('data-desc') || '').trim();
     const isAuEmpty = isEmptyRebuildableSlotValue(val);
-    const disableForAsm = isAssemblyActive && !isAuEmpty;
     const disableForDis = isDisassemblyActive && isAuEmpty;
-    const isOptDisabled = Boolean(opt.disabled) || disableForAsm || disableForDis;
+    const isOptDisabled = Boolean(opt.disabled) || disableForDis;
     const isSelected = !isOptDisabled && val === currentVal;
-    const disabledBadgeText = disableForDis ? 'خالی - غیرقابل دمونتاژ' : 'پر - غیرقابل مونتاژ';
+    const disabledBadgeText = 'خالی - غیرقابل دمونتاژ';
+    const statusPillHtml = isOptDisabled
+      ? `<span class="text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.5 rounded-md whitespace-normal break-words max-w-full">${disabledBadgeText}</span>`
+      : (isAssemblyActive
+          ? (isAuEmpty
+              ? `<span class="text-[10px] font-bold text-emerald-300 whitespace-normal break-words">${isSelected ? '✓ انتخاب‌شده (خالی)' : 'قابل انتخاب (خالی)'}</span>`
+              : `<span class="text-[10px] font-bold text-rose-200 bg-rose-500/15 border border-rose-500/40 px-1.5 py-0.5 rounded-md whitespace-normal break-words max-w-full">${isSelected ? '⚠️ انتخاب‌شده (دارای قطعه قبلی)' : 'دارای قطعه قبلی (امکان مونتاژ با هشدار)'}</span>`)
+          : `<span class="rebuildable-opt-check text-[10px] font-bold text-emerald-400 whitespace-normal ${isSelected ? '' : 'hidden'}">✓ انتخاب‌شده</span>`);
     html += `
       <button type="button"
         data-val="${escapeHtml(val)}"
@@ -5708,12 +5724,8 @@ function renderRebuildableDropdownList() {
         ${isOptDisabled ? 'disabled' : ''}
         class="rebuildable-option-item w-full text-right px-3.5 py-2.5 transition flex flex-col gap-1 ${isOptDisabled ? 'opacity-50 cursor-not-allowed bg-slate-900/50' : 'hover:bg-slate-800/80 cursor-pointer'} ${isSelected ? 'bg-cyan-950/60 border-r-2 border-r-cyan-400' : ''}">
         <div class="flex flex-wrap items-center justify-between gap-1.5 w-full">
-          <span class="rebuildable-opt-id font-mono font-extrabold text-xs sm:text-sm ${isOptDisabled ? 'text-slate-400 line-through' : (isAssemblyActive && isAuEmpty ? 'text-emerald-300' : 'text-cyan-300')} break-all">${escapeHtml(val)}</span>
-          ${isOptDisabled
-            ? `<span class="text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.5 rounded-md whitespace-normal break-words max-w-full">${disabledBadgeText}</span>`
-            : (isAssemblyActive && isAuEmpty
-                ? `<span class="text-[10px] font-bold text-emerald-300 whitespace-normal break-words">${isSelected ? '✓ انتخاب‌شده (خالی)' : 'قابل انتخاب (خالی)'}</span>`
-                : `<span class="rebuildable-opt-check text-[10px] font-bold text-emerald-400 whitespace-normal ${isSelected ? '' : 'hidden'}">✓ انتخاب‌شده</span>`)}
+          <span class="rebuildable-opt-id font-mono font-extrabold text-xs sm:text-sm ${isOptDisabled ? 'text-slate-400 line-through' : (isAssemblyActive && isAuEmpty ? 'text-emerald-300' : (isAssemblyActive && !isAuEmpty ? 'text-amber-300' : 'text-cyan-300'))} break-all">${escapeHtml(val)}</span>
+          ${statusPillHtml}
         </div>
         <div class="rebuildable-opt-desc text-[11px] sm:text-xs text-slate-300 leading-relaxed break-words whitespace-normal w-full">${desc ? escapeHtml(desc) : '<span class="opacity-60">بدون توضیحات</span>'}</div>
       </button>
@@ -5727,10 +5739,9 @@ function renderRebuildableDropdownList() {
       if (!btn) return;
       if (btn.disabled || btn.getAttribute('data-disabled') === 'true') {
         const curAct = document.getElementById('activityTypeSelect')?.value || '';
-        const msg = curAct === 'دمونتاژ تجهیزات'
-          ? '⚠️ در فعالیت دمونتاژ، اسلات خالی (AU-0000) قابل انتخاب نیست. لطفاً Rebuildable اصلی تجهیز را انتخاب فرمایید.'
-          : '⚠️ در فعالیت مونتاژ، برای تجهیز محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.';
-        showToast(msg, 'warning');
+        if (curAct === 'دمونتاژ تجهیزات') {
+          showToast('⚠️ در فعالیت دمونتاژ، اسلات خالی (AU-0000) قابل انتخاب نیست. لطفاً Rebuildable اصلی تجهیز را انتخاب فرمایید.', 'warning');
+        }
         return;
       }
       const val = btn.getAttribute('data-val') || '';
@@ -5779,13 +5790,8 @@ function selectRebuildableOption(val) {
   const select = document.getElementById('rebuildableSelect');
   if (!select) return;
   const actTypeSel = document.getElementById('activityTypeSelect')?.value || '';
-  const isAssemblyActive = actTypeSel === 'مونتاژ تجهیزات';
   const isDisassemblyActive = actTypeSel === 'دمونتاژ تجهیزات';
   const isAu0000 = isEmptyRebuildableSlotValue(val);
-  if (isAssemblyActive && !isAu0000) {
-    showToast('⚠️ در فعالیت مونتاژ، برای تجهیز محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.', 'warning');
-    return;
-  }
   if (isDisassemblyActive && isAu0000) {
     showToast('⚠️ در فعالیت دمونتاژ، اسلات خالی (AU-0000) قابل انتخاب نیست. لطفاً Rebuildable اصلی تجهیز را انتخاب فرمایید.', 'warning');
     return;
@@ -5810,6 +5816,20 @@ if (!window._rebuildableDropdownDocBound) {
   window._rebuildableDropdownDocBound = true;
 }
 
+function updateAssemblyOccupiedSlotWarning() {
+  const warnEl = document.getElementById('assemblyOccupiedSlotWarning');
+  if (!warnEl) return;
+  const actType = document.getElementById('activityTypeSelect')?.value || '';
+  const rebVal = getSelectedRebuildableValue();
+  if (actType === 'مونتاژ تجهیزات' && rebVal && !isEmptyRebuildableSlotValue(rebVal)) {
+    warnEl.innerHTML = `⚠️ توجه: محل انتخاب‌شده هم‌اکنون دارای <span class="font-mono text-amber-300">${escapeHtml(rebVal)}</span> است (بدون جای خالی AU-0000). امکان ثبت مونتاژ برقرار است، اما در کارتابل و گزارش‌های مدیران هر دو گزارش «مونتاژ» و «گزارش قبلی ثبت‌کننده قطعه قبلی» با رنگ قرمز و پیام خطای احتمالی نمایش داده می‌شوند.`;
+    warnEl.classList.remove('hidden');
+  } else {
+    warnEl.textContent = '';
+    warnEl.classList.add('hidden');
+  }
+}
+
 function handleRebuildableSelectChange(selectEl) {
   const val = selectEl ? selectEl.value : '';
   const detailBox = document.getElementById('rebuildableDetailBox');
@@ -5817,6 +5837,7 @@ function handleRebuildableSelectChange(selectEl) {
 
   updateRebuildableDropdownTrigger();
   updateNewRebuildableOldHint();
+  updateAssemblyOccupiedSlotWarning();
 
   if (clearBtn) {
     if (val) clearBtn.classList.remove('hidden');
@@ -6116,7 +6137,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.28 called');
+  console.log('resetGraphForm v3.3.29 called');
   
   const safeSet = (id, val) => {
     try {
@@ -8762,6 +8783,9 @@ function buildExpandedReportRowsForRecord(r) {
             whAssetId: rawWh,
             whUnitHint: String(c.warehouseUnit || baseRow.unit || '').trim(),
             whDescHint: String(c.warehouseDescription || '').trim(),
+            slotRebuildableRaw: String(c.slotRebuildable || '').trim(),
+            previousRebuildable: pickRealRebuildableCode([c.previousRebuildable, c.slotRebuildable]),
+            occupiedSlotConflict: Boolean(c.occupiedSlotConflict) || Boolean(pickRealRebuildableCode([c.previousRebuildable, c.slotRebuildable])),
             actType: String(actType || r.activityType || 'مونتاژ تجهیزات').trim(),
             actObj: actObj || null,
           });
@@ -8827,11 +8851,15 @@ function buildExpandedReportRowsForRecord(r) {
   }
 
   if (transfers.length === 0) {
-    return [baseRow];
+    return [{
+      ...baseRow,
+      rowUid: `${r.id}::std`,
+      rowRole: 'standard',
+    }];
   }
 
   const expanded = [];
-  transfers.forEach((t) => {
+  transfers.forEach((t, tIdx) => {
     if (t.isAssembly) {
       const resolvedWh = resolveFullAssetInfo(t.whAssetId, []);
       const whDisplay = resolvedWh.full && resolvedWh.full !== '---' ? resolvedWh.full : t.whAssetId;
@@ -8871,6 +8899,11 @@ function buildExpandedReportRowsForRecord(r) {
       // سطر اول: مونتاژ تجهیز (دارای مدت زمان ثبت‌شده کامل)
       expanded.push({
         ...baseRow,
+        rowUid: `${r.id}::${tIdx}::asm_main`,
+        rowRole: 'assembly_main',
+        slotRebuildableRaw: t.slotRebuildableRaw || '',
+        previousRebuildable: t.previousRebuildable || '',
+        occupiedSlotConflict: Boolean(t.occupiedSlotConflict),
         asett: fieldDisplay,
         asettEntries: fieldDisplay && fieldDisplay !== '---' ? [{ full: fieldDisplay, short: resolvedField.short || '' }] : [],
         asettDesc: fieldDesc,
@@ -8886,9 +8919,11 @@ function buildExpandedReportRowsForRecord(r) {
         durationWithMethod: asmDurationWithMethod,
       });
 
-      // سطر دوم: انتقال از انبارک بخش (بدون زمان)
+      // سطر دوم: انتقال از انبارک بخش (بدون زمان - مشمول هایلایت قرمز خطا نیست)
       expanded.push({
         ...baseRow,
+        rowUid: `${r.id}::${tIdx}::asm_wh`,
+        rowRole: 'assembly_warehouse',
         asett: whDisplay,
         asettEntries: [{ full: whDisplay, short: whShort }],
         asettDesc: whDesc,
@@ -8970,6 +9005,8 @@ function buildExpandedReportRowsForRecord(r) {
     // سطر اول: انتقال به انبارک بخش / مقصد با Rebuildable اصلی تجهیز و بدون زمان
     expanded.push({
       ...baseRow,
+      rowUid: `${r.id}::${tIdx}::dis_wh`,
+      rowRole: 'disassembly_warehouse',
       asett: destDisplay,
       asettEntries: [{ full: destDisplay, short: destShort }],
       asettDesc: destDescList.join(' | '),
@@ -8988,6 +9025,9 @@ function buildExpandedReportRowsForRecord(r) {
     // سطر دوم: دمونتاژ تجهیز (ASSET ID محل با AU-0000 و مدت زمان ثبت‌شده کامل)
     expanded.push({
       ...baseRow,
+      rowUid: `${r.id}::${tIdx}::dis_main`,
+      rowRole: 'disassembly_main',
+      disassembledReb: t.disassembledReb || '',
       asett: fieldAsettDisplay,
       asettEntries: fieldAsettDisplay && fieldAsettDisplay !== '---'
         ? [{ full: fieldAsettDisplay, short: resolvedField.short || '' }]
@@ -9007,6 +9047,132 @@ function buildExpandedReportRowsForRecord(r) {
   });
 
   return expanded;
+}
+
+function detectAssemblyConflictMap(reportsSource) {
+  const conflictMap = new Map();
+  const list = Array.isArray(reportsSource) ? reportsSource.slice() : [];
+  if (list.length === 0) return conflictMap;
+
+  // مرتب‌سازی صعودی بر اساس زمان ثبت جهت تشخیص دقیق گزارش قبلی ثبت‌کننده Rebuildable ID
+  list.sort((a, b) => (Number(a?.timestamp) || 0) - (Number(b?.timestamp) || 0));
+
+  const normKey = (v) => String(v || '').trim().toLowerCase();
+  const activeByAssetAndReb = new Map();
+  const latestNonEmptyByAsset = new Map();
+
+  const appendConflict = (rowUid, entry) => {
+    if (!rowUid) return;
+    const prev = conflictMap.get(rowUid);
+    if (!prev) {
+      conflictMap.set(rowUid, entry);
+    } else if (!prev.message.includes(entry.message)) {
+      conflictMap.set(rowUid, {
+        ...prev,
+        message: `${prev.message} | ${entry.message}`,
+      });
+    }
+  };
+
+  list.forEach((rec) => {
+    if (!rec) return;
+    const expanded = buildExpandedReportRowsForRecord(rec);
+    expanded.forEach((row) => {
+      if (!row || row.rowRole === 'assembly_warehouse' || row.rowRole === 'disassembly_warehouse') {
+        return;
+      }
+      const aNorm = normKey(row.asett);
+      if (!aNorm || aNorm === '---' || isWarehouseAssetCodeClient(row.asett)) return;
+
+      if (row.rowRole === 'disassembly_main') {
+        const disRebNorm = normKey(row.disassembledReb);
+        if (disRebNorm) {
+          activeByAssetAndReb.delete(`${aNorm}||${disRebNorm}`);
+        }
+        const curLatest = latestNonEmptyByAsset.get(aNorm);
+        if (curLatest && (!disRebNorm || curLatest.rebuildableNorm === disRebNorm)) {
+          latestNonEmptyByAsset.delete(aNorm);
+        }
+        return;
+      }
+
+      if (row.rowRole === 'assembly_main') {
+        const slotRaw = String(row.slotRebuildableRaw || '').trim();
+        const isExplicitEmptySlot = slotRaw ? isEmptyRebuildableSlotValue(slotRaw) : false;
+        const explicitPrev = pickRealRebuildableCode([row.previousRebuildable, slotRaw]);
+
+        let matchedPrev = null;
+        if (explicitPrev) {
+          matchedPrev = activeByAssetAndReb.get(`${aNorm}||${normKey(explicitPrev)}`) || null;
+          if (!matchedPrev) {
+            const lat = latestNonEmptyByAsset.get(aNorm);
+            if (lat && lat.rebuildableNorm === normKey(explicitPrev)) {
+              matchedPrev = lat;
+            }
+          }
+        } else if (!isExplicitEmptySlot) {
+          matchedPrev = latestNonEmptyByAsset.get(aNorm) || null;
+        }
+
+        const hasConflict = Boolean(explicitPrev) || Boolean(row.occupiedSlotConflict) || Boolean(!isExplicitEmptySlot && matchedPrev);
+        if (hasConflict) {
+          const prevCode = explicitPrev || (matchedPrev ? matchedPrev.rebuildable : '');
+          const newRebCode = String(row.rebuildable || '').trim();
+          const asmMsg = prevCode
+            ? `خطای احتمالی: مونتاژ قطعه جدید (${newRebCode}) روی محل دارای قطعه قبلی (${prevCode}) بدون ثبت دمونتاژ قبلی انجام شده است.`
+            : `خطای احتمالی: مونتاژ قطعه جدید (${newRebCode}) روی اسلات غیرخالی بدون وجود جای خالی AU-0000 انجام شده است.`;
+
+          appendConflict(row.rowUid, {
+            role: 'assembly',
+            message: asmMsg,
+            previousRebuildable: prevCode,
+            newRebuildable: newRebCode,
+          });
+
+          if (matchedPrev && matchedPrev.rowUid && matchedPrev.rowUid !== row.rowUid) {
+            const prevMsg = `خطای احتمالی: قطعه ثبت‌شده در این گزارش (${prevCode || matchedPrev.rebuildable}) پیش از ثبت دمونتاژ، با مونتاژ جدید (${newRebCode}) جایگزین شده است.`;
+            appendConflict(matchedPrev.rowUid, {
+              role: 'previous',
+              message: prevMsg,
+              previousRebuildable: prevCode || matchedPrev.rebuildable,
+              newRebuildable: newRebCode,
+            });
+            activeByAssetAndReb.delete(`${aNorm}||${matchedPrev.rebuildableNorm}`);
+          }
+        }
+
+        const newRebClean = String(row.rebuildable || '').trim();
+        if (newRebClean && !isNonEquipmentRebuildablePlaceholder(newRebClean)) {
+          const meta = {
+            rowUid: row.rowUid,
+            recordId: row.id,
+            asett: row.asett,
+            rebuildable: newRebClean,
+            rebuildableNorm: normKey(newRebClean),
+          };
+          activeByAssetAndReb.set(`${aNorm}||${meta.rebuildableNorm}`, meta);
+          latestNonEmptyByAsset.set(aNorm, meta);
+        }
+        return;
+      }
+
+      // گزارش عادی (تعمیر، بازدید، سرویس، یا رکوردهای قدیمی قبل از تفکیک)
+      const rebClean = String(row.rebuildable || '').trim();
+      if (rebClean && !isEmptyRebuildableSlotValue(rebClean) && !isNonEquipmentRebuildablePlaceholder(rebClean)) {
+        const meta = {
+          rowUid: row.rowUid,
+          recordId: row.id,
+          asett: row.asett,
+          rebuildable: rebClean,
+          rebuildableNorm: normKey(rebClean),
+        };
+        activeByAssetAndReb.set(`${aNorm}||${meta.rebuildableNorm}`, meta);
+        latestNonEmptyByAsset.set(aNorm, meta);
+      }
+    });
+  });
+
+  return conflictMap;
 }
 
 function getExpandedReportRows(list) {
@@ -9168,21 +9334,36 @@ function renderReportsTable(list) {
   const tbody = document.getElementById('reportsTableBody');
   const emptyBox = document.getElementById('reportsEmptyState');
   const topScrollRow = document.getElementById('reportsTopScrollHeaderRow');
+  const conflictBanner = document.getElementById('reportsConflictSummaryBanner');
+  const conflictBannerText = document.getElementById('reportsConflictSummaryText');
   if (!tbody) return;
 
   tbody.innerHTML = '';
   if (!list || list.length === 0) {
     if (emptyBox) emptyBox.classList.remove('hidden');
     if (topScrollRow) topScrollRow.classList.add('hidden');
+    if (conflictBanner) conflictBanner.classList.add('hidden');
     return;
   }
   if (emptyBox) emptyBox.classList.add('hidden');
   if (topScrollRow) topScrollRow.classList.remove('hidden');
 
+  const conflictSource = (Array.isArray(window.AppState?.allReports) && window.AppState.allReports.length > 0)
+    ? window.AppState.allReports
+    : list;
+  const conflictMap = detectAssemblyConflictMap(conflictSource);
+  let conflictedRowCount = 0;
+
   const expandedRows = getExpandedReportRows(list);
   expandedRows.forEach((d) => {
     const tr = document.createElement('tr');
-    tr.className = 'hover:bg-slate-800/40 transition';
+    const isWarehouseTransferRow = d.rowRole === 'assembly_warehouse' || d.rowRole === 'disassembly_warehouse';
+    const conflictInfo = !isWarehouseTransferRow ? (conflictMap.get(d.rowUid) || null) : null;
+    if (conflictInfo) conflictedRowCount += 1;
+
+    tr.className = conflictInfo
+      ? 'report-conflict-row transition'
+      : 'hover:bg-slate-800/40 transition';
 
     const safeId = escapeHtml(String(d.id));
     let photoThumb = '<span class="text-xs text-slate-500">بدون تصویر</span>';
@@ -9216,7 +9397,7 @@ function renderReportsTable(list) {
     const rebCellClass = d.rebuildable !== '---'
       ? (String(d.rebuildable).toUpperCase() === 'AU-0000'
           ? 'font-mono text-xs text-amber-300 whitespace-nowrap font-bold'
-          : 'font-mono text-xs text-cyan-400 whitespace-nowrap font-bold')
+          : (conflictInfo ? 'font-mono text-xs text-rose-300 whitespace-nowrap font-black' : 'font-mono text-xs text-cyan-400 whitespace-nowrap font-bold'))
       : 'font-mono text-xs text-slate-500 whitespace-nowrap';
     const transferCellClass = d.transferInfo !== '---'
       ? 'text-xs text-amber-300 font-bold min-w-[160px]'
@@ -9234,6 +9415,10 @@ function renderReportsTable(list) {
       ? 'font-mono text-xs text-blue-300 font-bold whitespace-nowrap'
       : 'font-mono text-xs text-slate-500 whitespace-nowrap';
 
+    const conflictInlineHtml = conflictInfo
+      ? `<div class="report-conflict-badge mt-1.5 px-2.5 py-1.5 rounded-lg bg-rose-950/90 border border-rose-500/75 text-[11px] font-bold text-rose-200 leading-relaxed flex items-start gap-1.5 whitespace-normal break-words"><span class="shrink-0">⚠️</span><span>${escapeHtml(conflictInfo.message)}</span></div>`
+      : '';
+
     tr.innerHTML = `
       <td class="p-3 text-center text-slate-400 font-mono text-xs border-b border-slate-800">${d.index}</td>
       <td class="p-3 font-mono font-bold text-amber-300 text-xs whitespace-nowrap border-b border-slate-800">${escapeHtml(d.personnelId)}</td>
@@ -9244,7 +9429,7 @@ function renderReportsTable(list) {
       <td class="p-3 border-b border-slate-800 ${asettCellClass}">${asettCellHtml}</td>
       <td class="p-3 border-b border-slate-800 ${rebCellClass}">${escapeHtml(d.rebuildable)}</td>
       <td class="p-3 border-b border-slate-800 ${transferCellClass}">${escapeHtml(d.transferInfo)}</td>
-      <td class="p-3 text-xs min-w-[220px] border-b border-slate-800"><div class="font-bold text-slate-200">${escapeHtml(d.activityFull)}</div></td>
+      <td class="p-3 text-xs min-w-[220px] border-b border-slate-800"><div class="font-bold text-slate-200">${escapeHtml(d.activityFull)}</div>${conflictInlineHtml}</td>
       <td class="p-3 border-b border-slate-800 ${refToolCellClass}">${escapeHtml(d.referenceTool)}</td>
       <td class="p-3 border-b border-slate-800 ${footageCellClass}">${escapeHtml(d.footage)}</td>
       <td class="p-3 border-b border-slate-800 ${equipIdCellClass}">${escapeHtml(d.equipmentId)}</td>
@@ -9281,6 +9466,16 @@ function renderReportsTable(list) {
     `;
     tbody.appendChild(tr);
   });
+
+  if (conflictBanner && conflictBannerText) {
+    if (conflictedRowCount > 0) {
+      conflictBannerText.textContent = `${conflictedRowCount} ردیف گزارش دارای تداخل احتمالی مونتاژ (عدم ثبت دمونتاژ قطعه قبلی) با هایلایت قرمز و پیام خطای احتمالی مشخص شده‌اند (گزارش‌های انتقال از انبار مستثنی هستند).`;
+      conflictBanner.classList.remove('hidden');
+    } else {
+      conflictBannerText.textContent = '';
+      conflictBanner.classList.add('hidden');
+    }
+  }
 
   initReportsTableStickyScroll();
   syncReportsTopScrollbarLayout();
@@ -9511,8 +9706,20 @@ function showDetailModal(id) {
     : '<span class="text-slate-500">ثبت نشده</span>';
 
   const detailMeta = getReportRowData(record, 0);
+  const allConflictMap = detectAssemblyConflictMap(window.AppState?.allReports || [record]);
+  const recordConflictMsgs = [];
+  allConflictMap.forEach((val, key) => {
+    if (String(key).startsWith(`${record.id}::`) && val && val.message && !recordConflictMsgs.includes(val.message)) {
+      recordConflictMsgs.push(val.message);
+    }
+  });
+  const detailConflictHtml = recordConflictMsgs.length > 0
+    ? `<div class="report-conflict-badge p-3 rounded-xl bg-rose-950/85 border border-rose-500 text-rose-200 text-xs font-bold leading-relaxed space-y-1">${recordConflictMsgs.map(m => `<div>⚠️ ${escapeHtml(m)}</div>`).join('')}</div>`
+    : '';
+
   content.innerHTML = `
     <div class="space-y-4 text-sm">
+      ${detailConflictHtml}
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-900/60 p-3 rounded-xl border border-slate-800">
         <div><span class="text-slate-400 text-xs">تاریخ و ساعت ثبت:</span> <div class="font-bold text-slate-200 mt-1">${escapeHtml(record.jalaliFull || record.jalaliDate || '---')}</div></div>
         <div><span class="text-slate-400 text-xs">وضعیت همگام‌سازی:</span> <div class="mt-1">${record.syncStatus === 'synced' ? '<span class="text-emerald-400 font-bold">همگام‌شده با سرور</span>' : '<span class="text-amber-400 font-bold">در صف انتظار محلی</span>'}</div></div>
@@ -9725,16 +9932,24 @@ function printReportsAsPDF() {
   }
 
   const jalaliNow = getFormattedJalali().fullPersian;
+  const conflictSource = (Array.isArray(window.AppState?.allReports) && window.AppState.allReports.length > 0)
+    ? window.AppState.allReports
+    : list;
+  const pdfConflictMap = detectAssemblyConflictMap(conflictSource);
   const expandedRows = getExpandedReportRows(list);
   let tableRows = '';
   expandedRows.forEach((d) => {
+    const isWhRow = d.rowRole === 'assembly_warehouse' || d.rowRole === 'disassembly_warehouse';
+    const pdfConflict = !isWhRow ? (pdfConflictMap.get(d.rowUid) || null) : null;
+    const rowStyle = pdfConflict ? ' style="background:#fee2e2; color:#7f1d1d;"' : '';
+    const conflictNote = pdfConflict ? `<div style="margin-top:3px; color:#b91c1c; font-weight:bold;">⚠️ ${escapeHtml(pdfConflict.message)}</div>` : '';
     const photoText = d.photosList.length > 0 ? `${d.photosList.length} عکس` : '-';
     const printAsettHtml = `
       <div style="font-family:monospace; font-weight:bold;">${escapeHtml(d.asett)}</div>
       ${d.asettDescList.length > 0 ? `<div style="font-size:7.5px; color:#475569; margin-top:1px; line-height:1.35;">${d.asettDescList.map((desc) => escapeHtml(desc)).join('<br>')}</div>` : ''}
     `;
     tableRows += `
-      <tr>
+      <tr${rowStyle}>
         <td style="text-align:center;">${d.index}</td>
         <td style="text-align:center; font-family:monospace; font-weight:bold;">${escapeHtml(d.personnelId)}</td>
         <td>${escapeHtml(d.fullName)}</td>
@@ -9744,7 +9959,7 @@ function printReportsAsPDF() {
         <td>${printAsettHtml}</td>
         <td style="font-family:monospace;">${escapeHtml(d.rebuildable)}</td>
         <td>${escapeHtml(d.transferInfo)}</td>
-        <td>${escapeHtml(d.activityFull)}</td>
+        <td>${escapeHtml(d.activityFull)}${conflictNote}</td>
         <td style="font-family:monospace;">${escapeHtml(d.referenceTool)}</td>
         <td style="text-align:center;">${escapeHtml(d.footage)}</td>
         <td style="font-family:monospace;">${escapeHtml(d.equipmentId)}</td>
