@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.25';
+var APP_VERSION = '3.3.27';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -1279,26 +1279,115 @@ function updateNewRebuildableOldHint() {
   }
 }
 
+function autoResizeMultilineInput(el) {
+  if (!el) return;
+  try {
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) {
+      el.style.height = `${el.scrollHeight}px`;
+    }
+  } catch (e) {}
+}
+
+function getWarehousePersianTitle(unitName = '') {
+  const cleanUnit = String(unitName || '').trim().replace(/^انبارک\s+/u, '').trim();
+  return cleanUnit ? `انبارک ${cleanUnit}` : 'انبارک قسمت';
+}
+
+function formatWarehouseInputDisplay(unitName = '', warehouseAssetId = '') {
+  const title = getWarehousePersianTitle(unitName);
+  const code = String(warehouseAssetId || '').trim();
+  return code ? `${title} (${code})` : title;
+}
+
+function extractResolvedAssetIdFromDisassemblyInput(rawInput = '') {
+  const val = String(rawInput || '').trim();
+  if (!val) return '';
+
+  const newRebInput = document.getElementById('newRebuildableInput');
+  const active = window._activeTransferPreset;
+  if (active) {
+    const valUpper = val.toUpperCase();
+    const codeUpper = String(active.code || '').trim().toUpperCase();
+    const disp = String(active.displayValue || '').trim();
+    if ((codeUpper && valUpper === codeUpper) || (disp && val === disp)) {
+      return String(active.code || '').trim();
+    }
+  }
+
+  if (newRebInput && newRebInput.dataset) {
+    const dsCode = String(newRebInput.dataset.warehouseCode || '').trim();
+    const dsDisp = String(newRebInput.dataset.warehouseDisplay || '').trim();
+    if (dsCode && dsDisp && val === dsDisp) {
+      return dsCode;
+    }
+  }
+
+  // استخراج کد انبارک از انتهای عبارت مانند: «انبارک واحد ... (WH-...)»
+  const parenWhMatch = val.match(/\((WH-[A-Za-z0-9_-]+)\)\s*$/i);
+  if (parenWhMatch && parenWhMatch[1]) {
+    return parenWhMatch[1].trim();
+  }
+
+  // تطبیق بر اساس عنوان فارسی واحد یا نام انبارک در لیست واحدهای سامانه
+  const units = typeof getStoredUnits === 'function' ? getStoredUnits() : [];
+  const normVal = normalizeEntityKey(val);
+  const matchedUnit = (units || []).find((u) => {
+    const wh = String(u?.warehouseAssetId || '').trim();
+    if (!wh) return false;
+    const whUpper = wh.toUpperCase();
+    if (val.toUpperCase() === whUpper) return true;
+    const title = getWarehousePersianTitle(u.name || '');
+    const fullDisp = formatWarehouseInputDisplay(u.name || '', wh);
+    return (
+      normalizeEntityKey(fullDisp) === normVal ||
+      normalizeEntityKey(title) === normVal ||
+      normalizeEntityKey(u.name || '') === normVal
+    );
+  });
+  if (matchedUnit && matchedUnit.warehouseAssetId) {
+    return String(matchedUnit.warehouseAssetId).trim();
+  }
+
+  return val;
+}
+
 function clearWarehouseTransfer(clearInput = true) {
   window._warehouseTransferActive = false;
   window._activeTransferPreset = null;
   const notice = document.getElementById('warehouseTransferNotice');
   if (notice) notice.classList.add('hidden');
-  if (clearInput) {
-    const newRebInput = document.getElementById('newRebuildableInput');
-    if (newRebInput) newRebInput.value = '';
+  const newRebInput = document.getElementById('newRebuildableInput');
+  if (newRebInput) {
+    if (newRebInput.dataset) {
+      delete newRebInput.dataset.warehouseCode;
+      delete newRebInput.dataset.warehouseDisplay;
+    }
+    if (clearInput) {
+      newRebInput.value = '';
+    }
+    autoResizeMultilineInput(newRebInput);
   }
 }
 
 function handleNewRebuildableInput() {
   const newRebInput = document.getElementById('newRebuildableInput');
+  autoResizeMultilineInput(newRebInput);
   const val = (newRebInput ? newRebInput.value : '').trim();
   const active = window._activeTransferPreset;
-  if (active && val.toUpperCase() !== active.code.toUpperCase()) {
-    window._warehouseTransferActive = false;
-    window._activeTransferPreset = null;
-    const notice = document.getElementById('warehouseTransferNotice');
-    if (notice) notice.classList.add('hidden');
+  if (active) {
+    const matchesCode = active.code && val.toUpperCase() === String(active.code).trim().toUpperCase();
+    const matchesDisplay = active.displayValue && val === String(active.displayValue).trim();
+    if (!matchesCode && !matchesDisplay) {
+      window._warehouseTransferActive = false;
+      window._activeTransferPreset = null;
+      if (newRebInput && newRebInput.dataset) {
+        delete newRebInput.dataset.warehouseCode;
+        delete newRebInput.dataset.warehouseDisplay;
+      }
+      const notice = document.getElementById('warehouseTransferNotice');
+      if (notice) notice.classList.add('hidden');
+    }
   }
 }
 
@@ -1316,17 +1405,24 @@ function activateWarehousePresetForUnit(unitObj, fallbackUnitName = '') {
     return false;
   }
 
-  const description = resolvedUnitName ? `انبارک ${resolvedUnitName}` : 'انبارک قسمت';
+  const description = getWarehousePersianTitle(resolvedUnitName);
   const code = warehouseAssetId;
+  const displayValue = formatWarehouseInputDisplay(resolvedUnitName, code);
 
   const newRebInput = document.getElementById('newRebuildableInput');
   if (newRebInput) {
-    newRebInput.value = code;
+    newRebInput.value = displayValue;
+    if (newRebInput.dataset) {
+      newRebInput.dataset.warehouseCode = code;
+      newRebInput.dataset.warehouseDisplay = displayValue;
+    }
+    autoResizeMultilineInput(newRebInput);
   }
   window._warehouseTransferActive = true;
   window._activeTransferPreset = {
     type: preset.type,
     code,
+    displayValue,
     label: preset.label,
     description,
     warehouseAssetId: code,
@@ -1337,11 +1433,16 @@ function activateWarehousePresetForUnit(unitObj, fallbackUnitName = '') {
   const notice = document.getElementById('warehouseTransferNotice');
   const noticeText = document.getElementById('warehouseTransferNoticeText');
   if (noticeText) {
-    noticeText.textContent = `${preset.label} فعال شد: انبارک ${code} (${resolvedUnitName}) | وضعیت محل پس از ثبت: AU-0000 (خالی)`;
+    noticeText.innerHTML = `
+      <div class="space-y-1">
+        <div class="font-extrabold break-words whitespace-normal">${escapeHtml(preset.label)} فعال شد: ${escapeHtml(description)}</div>
+        <div class="text-[11px] font-mono break-all whitespace-normal" dir="auto">کد انبارک: ${escapeHtml(code)} | وضعیت محل پس از ثبت: <span class="font-bold">AU-0000 (خالی)</span></div>
+      </div>
+    `;
   }
   if (notice) notice.classList.remove('hidden');
   if (typeof showToast === 'function') {
-    showToast(`${preset.label}: Asset ID انبارک «${code}» برای ${resolvedUnitName} تنظیم شد.`, 'info');
+    showToast(`${preset.label}: ${description} (${code}) تنظیم شد.`, 'info');
   }
   return true;
 }
@@ -1386,23 +1487,23 @@ function renderWarehousePickerList(searchTerm = '') {
 
   container.innerHTML = filtered.map((u) => {
     const unitName = String(u.name || '').trim();
+    const warehouseTitle = getWarehousePersianTitle(unitName);
     const supName = String(u.supervision || '').trim() || 'سایر';
     const whId = String(u.warehouseAssetId || '').trim();
     const activeCode = window._activeTransferPreset ? String(window._activeTransferPreset.code || '').trim() : '';
     const isSelected = whId && activeCode && whId.toUpperCase() === activeCode.toUpperCase();
 
     return `
-      <button type="button" onclick="selectWarehouseFromPicker(decodeURIComponent('${encodeURIComponent(unitName)}'))" class="warehouse-picker-item w-full text-right p-3 rounded-xl border ${isSelected ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/50' : 'border-slate-700/80 bg-slate-950/75 hover:border-amber-500/60 hover:bg-slate-800/70'} transition flex items-center justify-between gap-3 cursor-pointer">
-        <div class="min-w-0 flex-1 space-y-1">
-          <div class="text-xs sm:text-sm font-extrabold text-slate-100 truncate">${escapeHtml(unitName)}</div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="warehouse-picker-sup-badge text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700 font-medium">${escapeHtml(supName)}</span>
-          </div>
+      <button type="button" onclick="selectWarehouseFromPicker(decodeURIComponent('${encodeURIComponent(unitName)}'))" class="warehouse-picker-item w-full text-right p-3 rounded-xl border ${isSelected ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/50' : 'border-slate-700/80 bg-slate-950/75 hover:border-amber-500/60 hover:bg-slate-800/70'} transition flex flex-col items-stretch gap-2 cursor-pointer">
+        <div class="flex items-start justify-between gap-2 flex-wrap w-full">
+          <div class="text-xs sm:text-sm font-extrabold text-slate-100 whitespace-normal break-words leading-relaxed flex-1 min-w-0">${escapeHtml(warehouseTitle)}</div>
+          ${isSelected ? '<span class="text-[10px] font-bold text-emerald-300 whitespace-normal shrink-0">✓ انتخاب‌شده</span>' : ''}
         </div>
-        <div class="shrink-0 flex flex-col items-end gap-1">
+        <div class="flex items-center justify-between gap-1.5 flex-wrap w-full">
           ${whId
-            ? `<span class="warehouse-picker-code-badge font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40" dir="ltr">${escapeHtml(whId)}</span>`
-            : `<span class="text-[10px] font-bold px-2 py-1 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/30">تعیین نشده</span>`}
+            ? `<span class="warehouse-picker-code-badge font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40 whitespace-normal break-all max-w-full" dir="ltr">${escapeHtml(whId)}</span>`
+            : `<span class="text-[10px] font-bold px-2 py-1 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/30 whitespace-normal">تعیین نشده</span>`}
+          <span class="warehouse-picker-sup-badge text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700 font-medium whitespace-normal break-words max-w-full">${escapeHtml(supName)}</span>
         </div>
       </button>
     `;
@@ -1477,10 +1578,13 @@ function isEmptyRebuildableSlotValue(val) {
 function clearAssemblySelection() {
   window._activeAssemblySelection = null;
   const inp = document.getElementById('assemblyRebuildableInput');
-  if (inp) inp.value = '';
+  if (inp) {
+    inp.value = '';
+    autoResizeMultilineInput(inp);
+  }
   const badge = document.getElementById('assemblyWarehouseBadge');
   if (badge) {
-    badge.className = 'text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700';
+    badge.className = 'text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700 max-w-full whitespace-normal break-words text-right leading-relaxed';
     badge.textContent = 'انبارک انتخاب نشده';
   }
 }
@@ -1546,21 +1650,19 @@ function renderAssemblyWarehouseStockList() {
         data-unit="${escapeHtml(item.warehouseUnit || '')}"
         data-sup="${escapeHtml(item.warehouseSupervision || '')}"
         data-rec="${escapeHtml(item.recordId || '')}"
-        class="assembly-wh-item w-full text-right p-3 rounded-xl border ${isSelected ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/50' : 'border-slate-700/80 bg-slate-950/80 hover:border-cyan-400/70 hover:bg-slate-800/75'} transition flex items-start justify-between gap-3 cursor-pointer">
-        <div class="min-w-0 flex-1 space-y-1">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="font-mono text-xs sm:text-sm font-black text-cyan-300" dir="ltr">${escapeHtml(item.rebuildable)}</span>
-            ${isSelected ? '<span class="text-[10px] font-bold text-emerald-300">✓ انتخاب‌شده</span>' : ''}
+        class="assembly-wh-item w-full text-right p-3 rounded-xl border ${isSelected ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/50' : 'border-slate-700/80 bg-slate-950/80 hover:border-cyan-400/70 hover:bg-slate-800/75'} transition flex flex-col items-stretch gap-2 cursor-pointer">
+        <div class="flex items-center justify-between gap-2 flex-wrap w-full">
+          <div class="flex items-center gap-2 flex-wrap min-w-0">
+            <span class="font-mono text-xs sm:text-sm font-black text-cyan-300 break-all" dir="ltr">${escapeHtml(item.rebuildable)}</span>
+            ${isSelected ? '<span class="text-[10px] font-bold text-emerald-300 whitespace-normal">✓ انتخاب‌شده</span>' : ''}
           </div>
-          <div class="text-[11px] sm:text-xs text-slate-300 leading-relaxed break-words">${item.description ? escapeHtml(item.description) : '<span class="opacity-60">بدون توضیحات</span>'}</div>
-          <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
-            ${item.warehouseUnit ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700 font-bold">واحد: ${escapeHtml(item.warehouseUnit)}</span>` : ''}
-            ${item.warehouseSupervision ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-900 text-slate-400 border border-slate-700">${escapeHtml(item.warehouseSupervision)}</span>` : ''}
-          </div>
+          <span class="text-[10px] text-emerald-300 font-bold shrink-0">موجود</span>
         </div>
-        <div class="shrink-0 flex flex-col items-end gap-1">
-          <span class="font-mono text-[11px] font-black px-2 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40" dir="ltr">${escapeHtml(item.warehouseAssetId)}</span>
-          <span class="text-[10px] text-emerald-300 font-bold">موجود</span>
+        <div class="text-[11px] sm:text-xs text-slate-300 leading-relaxed break-words whitespace-normal w-full">${item.description ? escapeHtml(item.description) : '<span class="opacity-60">بدون توضیحات</span>'}</div>
+        <div class="flex items-center gap-1.5 flex-wrap pt-0.5 w-full">
+          <span class="font-mono text-[11px] font-black px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40 whitespace-normal break-all max-w-full" dir="ltr">${escapeHtml(item.warehouseAssetId)}</span>
+          ${item.warehouseUnit ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700 font-bold whitespace-normal break-words max-w-full">واحد: ${escapeHtml(item.warehouseUnit)}</span>` : ''}
+          ${item.warehouseSupervision ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-900 text-slate-400 border border-slate-700 whitespace-normal break-words max-w-full">${escapeHtml(item.warehouseSupervision)}</span>` : ''}
         </div>
       </button>
     `;
@@ -1632,12 +1734,13 @@ function selectAssemblyWarehouseItem(whAssetId, rebCode, desc = '', unitName = '
   const inp = document.getElementById('assemblyRebuildableInput');
   if (inp) {
     inp.value = cleanDesc ? `${cleanReb} - ${cleanDesc}` : cleanReb;
+    autoResizeMultilineInput(inp);
   }
 
   const badge = document.getElementById('assemblyWarehouseBadge');
   if (badge) {
-    badge.className = 'text-[10px] font-mono font-bold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-500/40';
-    badge.textContent = finalUnit ? `انبارک: ${finalWhId} (${finalUnit})` : `انبارک: ${finalWhId}`;
+    badge.className = 'text-[10px] font-mono font-bold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-500/40 max-w-full whitespace-normal break-words text-right leading-relaxed';
+    badge.textContent = finalUnit ? `انبارک ${finalUnit} (${finalWhId})` : `انبارک: ${finalWhId}`;
   }
 
   if (typeof closeModal === 'function') {
@@ -2291,6 +2394,7 @@ function handleActivityChange() {
       updateNewRebuildableOldHint();
     }
     if (transferButtons) transferButtons.classList.remove('hidden');
+    if (newRebInput) setTimeout(() => autoResizeMultilineInput(newRebInput), 0);
   } else if (val === 'مونتاژ تجهیزات') {
     if (assemblyRebuildableGroup) {
       assemblyRebuildableGroup.classList.remove('hidden');
@@ -2298,11 +2402,17 @@ function handleActivityChange() {
     if (window._warehouseTransferActive || window._activeTransferPreset) {
       clearWarehouseTransfer(true);
     }
-    if (newRebInput) newRebInput.value = '';
+    if (newRebInput) {
+      newRebInput.value = '';
+      autoResizeMultilineInput(newRebInput);
+    }
   } else {
     clearAssemblySelection();
     clearWarehouseTransfer(true);
-    if (newRebInput) newRebInput.value = '';
+    if (newRebInput) {
+      newRebInput.value = '';
+      autoResizeMultilineInput(newRebInput);
+    }
     if (
       val === 'انجام تنظیمات confing/calib (همراه شماره مرجع)' ||
       val === 'انجام تنظیمات conf/calib' ||
@@ -2438,7 +2548,8 @@ function addSelectedActivity() {
       return;
     }
 
-    const newAssetVal = (document.getElementById('newRebuildableInput')?.value || '').trim();
+    const rawNewAssetInput = (document.getElementById('newRebuildableInput')?.value || '').trim();
+    const newAssetVal = extractResolvedAssetIdFromDisassemblyInput(rawNewAssetInput);
     if (rebuildableDesc) {
       conditionalFields.oldRebuildableDesc = rebuildableDesc;
     }
@@ -2689,16 +2800,16 @@ function renderAddedActivitiesList() {
     let detailPills = '';
     if (act.conditionalFields) {
       if (act.conditionalFields.footage) {
-        detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-600/50 text-[11px] font-bold text-emerald-300">متراژ: ${act.conditionalFields.footage} متر</span>`;
+        detailPills += `<span class="inline-flex max-w-full whitespace-normal break-words text-right items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-600/50 text-[11px] font-bold text-emerald-300">متراژ: ${act.conditionalFields.footage} متر</span>`;
       }
       if (act.conditionalFields.equipmentId) {
-        detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-600/50 text-[11px] font-bold text-amber-300 font-mono">تجهیز: ${act.conditionalFields.equipmentId}</span>`;
+        detailPills += `<span class="inline-flex max-w-full whitespace-normal break-words text-right items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-600/50 text-[11px] font-bold text-amber-300 font-mono">تجهیز: ${act.conditionalFields.equipmentId}</span>`;
       }
       if (act.conditionalFields.deviceTag) {
-        detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-950/70 border border-blue-600/50 text-[11px] font-bold text-blue-300 font-mono">تگ: ${act.conditionalFields.deviceTag}</span>`;
+        detailPills += `<span class="inline-flex max-w-full whitespace-normal break-words text-right items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-950/70 border border-blue-600/50 text-[11px] font-bold text-blue-300 font-mono">تگ: ${act.conditionalFields.deviceTag}</span>`;
       }
       if (act.conditionalFields.referenceTool) {
-        detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-950/70 border border-blue-600/50 text-[11px] font-bold text-blue-300 font-mono">مرجع: ${escapeHtml(act.conditionalFields.referenceTool)}</span>`;
+        detailPills += `<span class="inline-flex max-w-full whitespace-normal break-words text-right items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-950/70 border border-blue-600/50 text-[11px] font-bold text-blue-300 font-mono">مرجع: ${escapeHtml(act.conditionalFields.referenceTool)}</span>`;
       }
       if (act.conditionalFields.newAssetId || act.conditionalFields.newRebuildable || act.conditionalFields.warehouseAssetId) {
         const isAsmAct = String(act.type || '').includes('مونتاژ') && !String(act.type || '').includes('دمونتاژ');
@@ -2706,18 +2817,18 @@ function renderAddedActivitiesList() {
           const whDesc = act.conditionalFields.warehouseDescription || 'انبارک بخش';
           const whCodeDisplay = act.conditionalFields.warehouseAssetId;
           const targetEquipDisplay = act.conditionalFields.asset || act.asett || '';
-          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-950/80 border border-cyan-500/60 text-[11px] font-bold text-cyan-200 max-w-full break-words whitespace-normal">کسر از انبارک <span class="font-mono text-amber-300">${escapeHtml(whCodeDisplay)}</span> (${escapeHtml(whDesc)}) ← مونتاژ${targetEquipDisplay ? ` در <span class="font-mono text-emerald-300">${escapeHtml(targetEquipDisplay)}</span>` : ''}</span>`;
+          detailPills += `<span class="inline-flex flex-wrap max-w-full whitespace-normal break-words text-right leading-relaxed items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-950/80 border border-cyan-500/60 text-[11px] font-bold text-cyan-200">کسر از انبارک <span class="font-mono text-amber-300">${escapeHtml(whCodeDisplay)}</span> (${escapeHtml(whDesc)}) ← مونتاژ${targetEquipDisplay ? ` در <span class="font-mono text-emerald-300">${escapeHtml(targetEquipDisplay)}</span>` : ''}</span>`;
         } else if (act.conditionalFields.transferredToWarehouse) {
           const whDesc = act.conditionalFields.warehouseDescription || 'انبارک قسمت';
           const trLabel = act.conditionalFields.transferLabel || 'انتقال به انبارک بخش';
           const whCodeDisplay = act.conditionalFields.warehouseAssetId || act.conditionalFields.newAssetId || act.conditionalFields.newRebuildable;
-          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-500/60 text-[11px] font-bold text-amber-200 max-w-full break-words whitespace-normal">${escapeHtml(trLabel)} → <span class="font-mono">${escapeHtml(whCodeDisplay)}</span> (${escapeHtml(whDesc)}) | وضعیت محل: <span class="font-mono text-emerald-300">AU-0000</span></span>`;
+          detailPills += `<span class="inline-flex flex-wrap max-w-full whitespace-normal break-words text-right leading-relaxed items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-500/60 text-[11px] font-bold text-amber-200">${escapeHtml(trLabel)} → <span class="font-mono">${escapeHtml(whCodeDisplay)}</span> (${escapeHtml(whDesc)}) | وضعیت محل: <span class="font-mono text-emerald-300">AU-0000</span></span>`;
         } else if (act.conditionalFields.newAssetId) {
-          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/60 text-[11px] font-bold text-emerald-300 font-mono">ASSET ID جدید: ${escapeHtml(act.conditionalFields.newAssetId)}</span>`;
+          detailPills += `<span class="inline-flex max-w-full whitespace-normal break-words text-right items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/60 text-[11px] font-bold text-emerald-300 font-mono">ASSET ID جدید: ${escapeHtml(act.conditionalFields.newAssetId)}</span>`;
         } else if (String(act.conditionalFields.newRebuildable || '').toUpperCase() === 'AU-0000') {
-          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-500/60 text-[11px] font-bold text-amber-300 font-mono">وضعیت محل: AU-0000</span>`;
+          detailPills += `<span class="inline-flex max-w-full whitespace-normal break-words text-right items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-500/60 text-[11px] font-bold text-amber-300 font-mono">وضعیت محل: AU-0000</span>`;
         } else if (act.conditionalFields.newRebuildable) {
-          detailPills += `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/60 text-[11px] font-bold text-emerald-300 font-mono">ASSET ID جدید: ${escapeHtml(act.conditionalFields.newRebuildable)}</span>`;
+          detailPills += `<span class="inline-flex max-w-full whitespace-normal break-words text-right items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/60 text-[11px] font-bold text-emerald-300 font-mono">ASSET ID جدید: ${escapeHtml(act.conditionalFields.newRebuildable)}</span>`;
         }
       }
     }
@@ -2728,7 +2839,7 @@ function renderAddedActivitiesList() {
       ? `${act.rebuildable} - ${act.rebuildableDesc}`
       : act.rebuildable;
     const rebuildableBadge = act.rebuildable
-      ? `<span class="inline-flex max-w-full break-words whitespace-normal text-right items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-950/80 border border-cyan-500/50 text-[11px] font-bold text-cyan-300">
+      ? `<span class="inline-flex max-w-full break-words whitespace-normal text-right items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-950/80 border border-cyan-500/50 text-[11px] font-bold text-cyan-300 leading-relaxed">
           <svg class="w-3 h-3 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
           <span class="break-words">قطعه Rebuildable: ${escapeHtml(rebuildableText)}</span>
         </span>`
@@ -2736,17 +2847,17 @@ function renderAddedActivitiesList() {
 
     const hasTime = (act.durationTotalSeconds && act.durationTotalSeconds > 0);
     const timeBadgeHtml = hasTime
-      ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/60 shadow-xs">⏱️ زمان: ${escapeHtml(act.durationFormatted || act.durationDigital)} <span class="text-[10px] text-emerald-400 font-sans font-normal">(${escapeHtml(act.durationMethod || 'دستی')})</span></span>`
-      : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-900 text-slate-400 border border-slate-800">زمان ثبت نشده</span>`;
+      ? `<span class="inline-flex flex-wrap max-w-full whitespace-normal break-words text-right items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/60 shadow-xs leading-relaxed">⏱️ زمان: ${escapeHtml(act.durationFormatted || act.durationDigital)} <span class="text-[10px] text-emerald-400 font-sans font-normal">(${escapeHtml(act.durationMethod || 'دستی')})</span></span>`
+      : `<span class="inline-flex max-w-full whitespace-normal break-words items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-900 text-slate-400 border border-slate-800">زمان ثبت نشده</span>`;
 
     itemEl.innerHTML = `
       <div class="flex items-start justify-between gap-2">
-        <div class="flex items-start gap-2.5 min-w-0 flex-1 overflow-hidden">
+        <div class="flex items-start gap-2.5 min-w-0 flex-1">
           <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-amber-500/30 mt-0.5">
             ${index + 1}
           </span>
           <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-            <span class="text-xs sm:text-sm font-bold text-slate-100">${escapeHtml(act.type)}</span>
+            <span class="text-xs sm:text-sm font-bold text-slate-100 break-words whitespace-normal leading-snug">${escapeHtml(act.type)}</span>
             ${rebuildableBadge}
             ${detailPills}
             ${timeBadgeHtml}
@@ -3866,14 +3977,14 @@ function renderColleaguesList() {
     const name = typeof item === 'object' && item !== null ? item.name : '';
 
     const badge = document.createElement('div');
-    badge.className = 'inline-flex items-center gap-2 bg-slate-800/90 border border-slate-700 hover:border-amber-500/50 text-slate-100 px-3 py-1.5 rounded-xl text-xs shadow transition';
+    badge.className = 'inline-flex flex-wrap max-w-full items-center gap-2 bg-slate-800/90 border border-slate-700 hover:border-amber-500/50 text-slate-100 px-3 py-1.5 rounded-xl text-xs shadow transition';
     badge.innerHTML = `
-      <div class="flex items-center gap-1.5">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"></span>
-        ${name && name !== 'نامشخص' ? `<span class="font-bold text-amber-300 font-sans">${escapeHtml(name)}</span>` : ''}
-        <span class="font-mono text-slate-300 text-[11px] bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">${escapeHtml(code)}</span>
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399] shrink-0"></span>
+        ${name && name !== 'نامشخص' ? `<span class="font-bold text-amber-300 font-sans whitespace-normal break-words">${escapeHtml(name)}</span>` : ''}
+        <span class="font-mono text-slate-300 text-[11px] bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800 break-all">${escapeHtml(code)}</span>
       </div>
-      <button type="button" onclick="removeColleague('${escapeHtml(code)}')" class="text-slate-400 hover:text-red-400 transition p-0.5 mr-0.5" title="حذف همکار">
+      <button type="button" onclick="removeColleague('${escapeHtml(code)}')" class="text-slate-400 hover:text-red-400 transition p-0.5 mr-0.5 shrink-0" title="حذف همکار">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
       </button>
     `;
@@ -4554,7 +4665,20 @@ async function handleQrCodeDetected(code) {
   }
 
   if (targetId === 'newRebuildableInput') {
+    const units = typeof getStoredUnits === 'function' ? getStoredUnits() : [];
+    const matchedWhUnit = units.find(
+      (u) => String(u?.warehouseAssetId || '').trim().toUpperCase() === cleanCode.toUpperCase()
+    );
     const newRebInput = document.getElementById('newRebuildableInput');
+    if (matchedWhUnit) {
+      activateWarehousePresetForUnit(matchedWhUnit, matchedWhUnit.name);
+      if (newRebInput) {
+        newRebInput.classList.add('ring-2', 'ring-cyan-400');
+        setTimeout(() => newRebInput.classList.remove('ring-2', 'ring-cyan-400'), 1500);
+      }
+      closeQrScannerModal();
+      return;
+    }
     if (newRebInput) {
       newRebInput.value = cleanCode;
       newRebInput.classList.add('ring-2', 'ring-cyan-400');
@@ -5192,13 +5316,13 @@ function renderRebuildableDropdownList() {
         data-selected="${isSelected ? 'true' : 'false'}"
         ${isOptDisabled ? 'disabled' : ''}
         class="rebuildable-option-item w-full text-right px-3.5 py-2.5 transition flex flex-col gap-1 ${isOptDisabled ? 'opacity-50 cursor-not-allowed bg-slate-900/50' : 'hover:bg-slate-800/80 cursor-pointer'} ${isSelected ? 'bg-cyan-950/60 border-r-2 border-r-cyan-400' : ''}">
-        <div class="flex items-center justify-between gap-2 w-full">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 w-full">
           <span class="rebuildable-opt-id font-mono font-extrabold text-xs sm:text-sm ${isOptDisabled ? 'text-slate-400 line-through' : (isAssemblyActive && isAuEmpty ? 'text-emerald-300' : 'text-cyan-300')} break-all">${escapeHtml(val)}</span>
           ${isOptDisabled
-            ? `<span class="text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.5 rounded-md shrink-0">${disabledBadgeText}</span>`
+            ? `<span class="text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.5 rounded-md whitespace-normal break-words max-w-full">${disabledBadgeText}</span>`
             : (isAssemblyActive && isAuEmpty
-                ? `<span class="text-[10px] font-bold text-emerald-300 shrink-0">${isSelected ? '✓ انتخاب‌شده (خالی)' : 'قابل انتخاب (خالی)'}</span>`
-                : `<span class="rebuildable-opt-check text-[10px] font-bold text-emerald-400 shrink-0 ${isSelected ? '' : 'hidden'}">✓ انتخاب‌شده</span>`)}
+                ? `<span class="text-[10px] font-bold text-emerald-300 whitespace-normal break-words">${isSelected ? '✓ انتخاب‌شده (خالی)' : 'قابل انتخاب (خالی)'}</span>`
+                : `<span class="rebuildable-opt-check text-[10px] font-bold text-emerald-400 whitespace-normal ${isSelected ? '' : 'hidden'}">✓ انتخاب‌شده</span>`)}
         </div>
         <div class="rebuildable-opt-desc text-[11px] sm:text-xs text-slate-300 leading-relaxed break-words whitespace-normal w-full">${desc ? escapeHtml(desc) : '<span class="opacity-60">بدون توضیحات</span>'}</div>
       </button>
@@ -5601,7 +5725,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.25 called');
+  console.log('resetGraphForm v3.3.27 called');
   
   const safeSet = (id, val) => {
     try {

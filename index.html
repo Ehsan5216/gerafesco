@@ -1363,17 +1363,17 @@
           <img src="/app-logo.png?v=6" onerror="if(!this.dataset.tried){this.dataset.tried=1;this.src='/app-logo.png';}" class="w-full h-full object-contain filter drop-shadow-md group-hover:brightness-110 transition" alt="لوگوی سیستم - ورود مدیران">
         </button>
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5 sm:gap-2 flex-nowrap">
-            <h1 class="text-[clamp(11.5px,3.6vw,15px)] sm:text-lg font-black text-white tracking-tight flex items-center gap-1.5 whitespace-nowrap shrink-0" style="text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85), 0 0 10px rgba(245, 158, 11, 0.3);">
-              <span class="whitespace-nowrap">سامانه ثبت فعالیت ها</span>
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <h1 class="text-[clamp(11.5px,3.6vw,15px)] sm:text-lg font-black text-white tracking-tight flex items-center gap-1.5 whitespace-normal break-words leading-snug" style="text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85), 0 0 10px rgba(245, 158, 11, 0.3);">
+              <span class="whitespace-normal break-words">سامانه ثبت فعالیت ها</span>
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.25</span>
+              <span id="appHeaderVersionBadge">v3.3.27</span>
             </button>
           </div>
-          <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
-            <span class="border-b border-dashed border-amber-400/50 group-hover:border-amber-300 transition whitespace-nowrap">تهیه شده در مدیریت اتوماسیون و ارتباطات</span>
+          <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-normal break-words max-w-full leading-snug" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
+            <span class="border-b border-dashed border-amber-400/50 group-hover:border-amber-300 transition whitespace-normal break-words">تهیه شده در مدیریت اتوماسیون و ارتباطات</span>
             <svg class="w-3 h-3 text-amber-400 group-hover:translate-x-0.5 transition-transform shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           </button>
         </div>
@@ -1497,20 +1497,20 @@
             </div>
             <div>
               <div class="flex items-center gap-2 flex-wrap">
-                <h2 class="text-sm font-black text-slate-100 flex items-center gap-1.5">
+                <h2 class="text-sm font-black text-slate-100 flex items-center gap-1.5 flex-wrap">
                   <span>مجری:</span>
-                  <span id="dispHeaderShortInfo" class="text-amber-300 font-black">---</span>
+                  <span id="dispHeaderShortInfo" class="text-amber-300 font-black whitespace-normal break-words">---</span>
                 </h2>
-                <span id="operatorStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">ثبت‌شده در سیستم</span>
+                <span id="operatorStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-normal">ثبت‌شده در سیستم</span>
               </div>
             </div>
           </div>
           
-          <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <div class="flex items-center flex-wrap gap-2 w-full sm:w-auto justify-end">
             <!-- دکمه باز و بسته کردن کشوئی مشخصات مجری -->
-            <button id="operatorAccordionBtn" type="button" onclick="toggleOperatorAccordion()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95" title="مشاهده / بستن مشخصات پرسنلی">
+            <button id="operatorAccordionBtn" type="button" onclick="toggleOperatorAccordion()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 whitespace-normal" title="مشاهده / بستن مشخصات پرسنلی">
               <span id="operatorAccordionBtnText">مشاهده مشخصات</span>
-              <svg id="operatorAccordionIcon" class="w-3.5 h-3.5 text-amber-400 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+              <svg id="operatorAccordionIcon" class="w-3.5 h-3.5 text-amber-400 transition-transform duration-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
 
             <!-- دکمه ذخیره فوری (در زمان ۱۰ ثانیه شمارش معکوس) -->
@@ -1519,20 +1519,20 @@
             </button>
 
             <!-- دکمه تغییر مجری -->
-            <button type="button" onclick="openModal('personnelModal')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-sm active:scale-95" title="تغییر مجری عملیات">
-              <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <button type="button" onclick="openModal('personnelModal')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-sm active:scale-95 whitespace-normal" title="تغییر مجری عملیات">
+              <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
               <span>تغییر مجری</span>
             </button>
           </div>
         </div>
 
         <!-- پیام شمارش معکوس ۱۰ ثانیه‌ای جهت ذخیره خودکار در صورت نیاز -->
-        <div id="operatorAutoSaveNotice" class="hidden p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs flex items-center justify-between gap-2 animate-pulse">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-            <span id="operatorAutoSaveCountdownText" class="font-bold">در حال تأیید مشخصات... ذخیره خودکار در سیستم تا ۱۰ ثانیه دیگر</span>
+        <div id="operatorAutoSaveNotice" class="hidden p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs flex flex-wrap items-center justify-between gap-2 animate-pulse">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0"></span>
+            <span id="operatorAutoSaveCountdownText" class="font-bold whitespace-normal break-words">در حال تأیید مشخصات... ذخیره خودکار در سیستم تا ۱۰ ثانیه دیگر</span>
           </div>
-          <span id="operatorCountdownNumber" class="text-sm font-mono font-black text-amber-400 px-2 py-0.5 rounded bg-slate-900 border border-amber-500/40">10s</span>
+          <span id="operatorCountdownNumber" class="text-sm font-mono font-black text-amber-400 px-2 py-0.5 rounded bg-slate-900 border border-amber-500/40 shrink-0">10s</span>
         </div>
 
         <!-- بخش کشوئی نمایش مشخصات کامل فرد (قابلیت جمع و باز شدن با انیمیشن) -->
@@ -1541,49 +1541,49 @@
             <!-- نام و نام خانوادگی -->
             <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
               <span class="text-[11px] font-bold text-slate-400 block mb-0.5">نام و نام خانوادگی:</span>
-              <span id="dispFullName" class="font-black text-amber-300 text-sm block truncate">---</span>
+              <span id="dispFullName" class="font-black text-amber-300 text-sm block whitespace-normal break-words leading-snug">---</span>
             </div>
 
             <!-- شماره پرسنلی -->
             <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
               <span class="text-[11px] font-bold text-slate-400 block mb-0.5">شماره پرسنلی:</span>
-              <span id="dispPersonnelId" class="font-black font-mono text-cyan-300 text-sm block">---</span>
+              <span id="dispPersonnelId" class="font-black font-mono text-cyan-300 text-sm block break-all">---</span>
             </div>
 
             <!-- کد ملی -->
             <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
               <span class="text-[11px] font-bold text-slate-400 block mb-0.5">کد ملی:</span>
-              <span id="dispNationalId" class="font-bold font-mono text-slate-200 text-sm block">---</span>
+              <span id="dispNationalId" class="font-bold font-mono text-slate-200 text-sm block break-all">---</span>
             </div>
 
             <!-- تلفن همراه -->
             <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
               <span class="text-[11px] font-bold text-slate-400 block mb-0.5">شماره تماس:</span>
-              <span id="dispMobile" class="font-bold font-mono text-slate-300 text-xs block">---</span>
+              <span id="dispMobile" class="font-bold font-mono text-slate-300 text-xs block break-all">---</span>
             </div>
 
             <!-- مدیریت -->
             <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 sm:col-span-2">
               <span class="text-[11px] font-bold text-slate-400 block mb-0.5">مدیریت:</span>
-              <span id="dispManagement" class="font-bold text-slate-200 text-xs block">---</span>
+              <span id="dispManagement" class="font-bold text-slate-200 text-xs block whitespace-normal break-words leading-relaxed">---</span>
             </div>
 
             <!-- سرپرستی -->
             <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
               <span class="text-[11px] font-bold text-slate-400 block mb-0.5">سرپرستی:</span>
-              <span id="dispSupervision" class="font-bold text-amber-200 text-xs block">---</span>
+              <span id="dispSupervision" class="font-bold text-amber-200 text-xs block whitespace-normal break-words leading-relaxed">---</span>
             </div>
 
             <!-- واحد خدمتی -->
             <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
               <span class="text-[11px] font-bold text-slate-400 block mb-0.5">واحد خدمتی:</span>
-              <span id="dispUnit" class="font-bold text-emerald-300 text-xs block">---</span>
+              <span id="dispUnit" class="font-bold text-emerald-300 text-xs block whitespace-normal break-words leading-relaxed">---</span>
             </div>
 
             <!-- سمت سازمانی -->
             <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 sm:col-span-2 lg:col-span-4">
               <span class="text-[11px] font-bold text-slate-400 block mb-0.5">عنوان سمت سازمانی:</span>
-              <span id="dispRole" class="font-bold text-slate-100 text-xs block">---</span>
+              <span id="dispRole" class="font-bold text-slate-100 text-xs block whitespace-normal break-words leading-relaxed">---</span>
             </div>
           </div>
         </div>
@@ -1614,25 +1614,25 @@
         </div>
 
         <div class="space-y-1.5">
-          <div class="flex gap-2">
-            <input type="text" id="asettInput" list="asettDatalist" oninput="handleAsettInput(this)" onchange="handleAsettInput(this)" placeholder="ASETT ID  شناسه محل فعالیت را تایپ یا اسکن کنید..." class="flex-1 bg-slate-950/80 border border-slate-700 hover:border-amber-500 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono text-amber-300 placeholder-slate-400 transition outline-none" autocomplete="off">
+          <div class="flex flex-wrap sm:flex-nowrap gap-2">
+            <input type="text" id="asettInput" list="asettDatalist" oninput="handleAsettInput(this)" onchange="handleAsettInput(this)" placeholder="ASETT ID  شناسه محل فعالیت را تایپ یا اسکن کنید..." class="flex-1 min-w-[160px] bg-slate-950/80 border border-slate-700 hover:border-amber-500 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono text-amber-300 placeholder-slate-400 transition outline-none" autocomplete="off">
             <datalist id="asettDatalist"></datalist>
-            <button type="button" id="clearAsettBtn" onclick="clearQrField('asettInput')" class="hidden px-2.5 bg-slate-800 hover:bg-red-950 hover:text-red-300 text-slate-300 border border-slate-700 rounded-xl transition" title="پاکسازی کد">
+            <button type="button" id="clearAsettBtn" onclick="clearQrField('asettInput')" class="hidden px-2.5 py-2 bg-slate-800 hover:bg-red-950 hover:text-red-300 text-slate-300 border border-slate-700 rounded-xl transition shrink-0" title="پاکسازی کد">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
-            <button type="button" onclick="openQrScannerModal('asettInput')" class="px-4 bg-slate-800 hover:bg-slate-700 active:bg-amber-500 active:text-slate-950 border border-slate-700 rounded-xl text-slate-200 flex items-center justify-center gap-1.5 transition shadow-sm" title="اسکن بارکد و QR Code با دوربین">
-              <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+            <button type="button" onclick="openQrScannerModal('asettInput')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 active:bg-amber-500 active:text-slate-950 border border-slate-700 rounded-xl text-slate-200 flex items-center justify-center gap-1.5 transition shadow-sm shrink-0" title="اسکن بارکد و QR Code با دوربین">
+              <svg class="w-5 h-5 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
               <span id="scanCameraLabel" class="text-xs font-bold hidden sm:inline text-amber-300">اسکن با دوربین</span>
             </button>
           </div>
-          <div id="asettFeedback" class="hidden"></div>
+          <div id="asettFeedback" class="hidden break-words whitespace-normal"></div>
         </div>
       </div>
 
       <!-- کارت ۳: فرم Rebuildable ID شناسه تجهیز -->
       <div class="bg-slate-900/90 rounded-2xl p-3.5 sm:p-5 border border-slate-800 shadow-lg space-y-3.5 w-full max-w-full overflow-hidden">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <h2 class="text-sm font-extrabold text-amber-400 flex items-center gap-2">
+        <div class="flex items-center justify-between flex-wrap gap-2 border-b border-slate-800 pb-2.5">
+          <h2 class="text-sm font-extrabold text-amber-400 flex items-center gap-2 whitespace-normal break-words">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
             <span>Rebuildable ID شناسه تجهیز </span>
           </h2>
@@ -1641,7 +1641,7 @@
         <!-- ماژول Rebuildable ID شناسه تجهیز: فرم کشویی دوخطی منحصراً از دیتابیس ASETT (حالت دستی حذف شده است) -->
         <div id="rebuildableModuleContainer" class="p-3 sm:p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5 w-full max-w-full overflow-hidden">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 w-full">
-            <label for="rebuildableDropdownBtn" class="text-xs font-bold text-cyan-300 flex items-center gap-2 shrink-0">
+            <label for="rebuildableDropdownBtn" class="text-xs font-bold text-cyan-300 flex items-center gap-2 whitespace-normal break-words">
               <span class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span>
               <span>Rebuildable ID شناسه تجهیز:</span>
             </label>
@@ -1650,17 +1650,17 @@
             </span>
           </div>
 
-          <div class="flex items-center gap-2 w-full max-w-full min-w-0">
-            <div class="relative flex-1 min-w-0 max-w-full">
+          <div class="flex flex-wrap sm:flex-nowrap items-stretch sm:items-center gap-2 w-full max-w-full min-w-0">
+            <div class="relative flex-1 min-w-[180px] max-w-full">
               <select id="rebuildableSelect" onchange="handleRebuildableSelectChange(this)" disabled class="hidden" aria-hidden="true" tabindex="-1">
                 <option value="">-- فقط انتخاب از لیست قطعات دیتابیس (ثبت دستی حذف گردید) --</option>
               </select>
-              <button type="button" id="rebuildableDropdownBtn" onclick="toggleRebuildableDropdown()" disabled class="w-full min-w-0 max-w-full bg-slate-900 border border-slate-700 hover:border-cyan-500/70 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-3 py-2 text-right transition outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-between gap-2">
+              <button type="button" id="rebuildableDropdownBtn" onclick="toggleRebuildableDropdown()" disabled class="w-full min-w-0 max-w-full bg-slate-900 border border-slate-700 hover:border-cyan-500/70 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl px-3 py-2 text-right transition outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-start sm:items-center justify-between gap-2">
                 <div class="min-w-0 flex-1 text-right">
-                  <div id="rebuildableDropdownBtnLabel" class="text-xs sm:text-sm font-bold text-slate-100 truncate">-- فقط انتخاب از لیست قطعات دیتابیس (ثبت دستی حذف گردید) --</div>
-                  <div id="rebuildableDropdownBtnDesc" class="hidden text-[11px] text-slate-400 truncate mt-0.5"></div>
+                  <div id="rebuildableDropdownBtnLabel" class="text-xs sm:text-sm font-bold text-slate-100 whitespace-normal break-words leading-snug">-- فقط انتخاب از لیست قطعات دیتابیس (ثبت دستی حذف گردید) --</div>
+                  <div id="rebuildableDropdownBtnDesc" class="hidden text-[11px] text-slate-400 whitespace-normal break-words leading-relaxed mt-0.5"></div>
                 </div>
-                <svg id="rebuildableDropdownChevron" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg id="rebuildableDropdownChevron" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 mt-0.5 sm:mt-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                 </svg>
               </button>
@@ -1720,34 +1720,34 @@
             </select>
           </div>
 
-          <!-- زیرفیلد شرطی: ASSET ID جدید برای فعالیت‌های مونتاژ و دمونتاژ -->
+          <!-- زیرفیلد شرطی: ASSET ID جدید برای فعالیت دمونتاژ -->
           <div id="newRebuildableGroup" class="hidden p-3.5 rounded-2xl bg-cyan-950/60 border border-cyan-500/50 space-y-2.5 animate-fadeIn">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <label for="newRebuildableInput" class="block text-xs font-extrabold text-cyan-300">
-                ASSET ID جدید:
+              <label for="newRebuildableInput" class="block text-xs font-extrabold text-cyan-300 whitespace-normal break-words">
+                انتخاب انبارک:
               </label>
-              <span id="newRebuildableOldHint" class="hidden text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700 break-all"></span>
+              <span id="newRebuildableOldHint" class="hidden text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700 break-words whitespace-normal max-w-full"></span>
             </div>
             <div class="space-y-2">
-              <div class="flex gap-2">
-                <input type="text" id="newRebuildableInput" list="asettList" oninput="handleNewRebuildableInput()" placeholder="کد ASSET ID جدید (مقصد) را وارد یا اسکن کنید..." dir="ltr" class="flex-1 min-w-0 bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-mono text-left text-slate-100 outline-none">
-                <button type="button" onclick="openQrScannerModal('newRebuildableInput')" class="px-3 bg-slate-800 hover:bg-slate-700 active:bg-cyan-500 active:text-slate-950 border border-slate-700 hover:border-cyan-500 rounded-xl text-cyan-300 flex items-center justify-center gap-1 transition shadow-sm cursor-pointer shrink-0" title="اسکن بارکد / QR کد ASSET ID جدید با دوربین">
-                  <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+              <div class="flex flex-wrap sm:flex-nowrap gap-2 items-stretch">
+                <textarea id="newRebuildableInput" rows="1" oninput="handleNewRebuildableInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();}" placeholder="نام انبارک" dir="rtl" class="flex-1 min-w-[160px] bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-sans text-right text-slate-100 placeholder-slate-400 outline-none resize-none overflow-hidden leading-relaxed"></textarea>
+                <button type="button" onclick="openQrScannerModal('newRebuildableInput')" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 active:bg-cyan-500 active:text-slate-950 border border-slate-700 hover:border-cyan-500 rounded-xl text-cyan-300 flex items-center justify-center gap-1 transition shadow-sm cursor-pointer shrink-0" title="اسکن بارکد / QR کد ASSET ID جدید با دوربین">
+                  <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
                   <span class="text-[11px] font-bold hidden sm:inline">اسکن</span>
                 </button>
               </div>
               <div id="disassemblyTransferButtons" class="hidden flex items-center">
-                <button type="button" id="transferToWarehouseBtn" onclick="applyTransferToWarehouse()" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+                <button type="button" id="transferToWarehouseBtn" onclick="applyTransferToWarehouse()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-xs shadow-md transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-normal break-words text-center leading-snug">
                   <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                   <span>انتقال به انبارک بخش</span>
                 </button>
               </div>
             </div>
             <div id="warehouseTransferNotice" class="hidden p-2.5 rounded-xl bg-amber-950/70 border border-amber-500/50 text-[11px] font-bold text-amber-200 leading-relaxed flex items-center justify-between gap-2 flex-wrap">
-              <span id="warehouseTransferNoticeText" class="break-words">انتقال فعال شد</span>
+              <span id="warehouseTransferNoticeText" class="break-words whitespace-normal min-w-0 flex-1">انتقال فعال شد</span>
               <button type="button" onclick="clearWarehouseTransfer(true)" class="text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer shrink-0">لغو</button>
             </div>
-            <p class="text-[11px] text-cyan-200/80 leading-relaxed">
+            <p class="text-[11px] text-cyan-200/80 leading-relaxed break-words whitespace-normal">
               در صورت وارد کردن مقدار، پس از ثبت فعالیت، ASSET ID این Rebuildable در دیتابیس به مقدار جدید تغییر می‌یابد (و در دمونتاژ محل قبلی با AU-0000 خالی می‌شود).
             </p>
           </div>
@@ -1755,20 +1755,20 @@
           <!-- زیرفیلد شرطی: انتخاب Rebuildable ID از انبارک بخش برای فعالیت مونتاژ -->
           <div id="assemblyRebuildableGroup" class="hidden p-3.5 rounded-2xl bg-cyan-950/60 border border-cyan-500/50 space-y-2.5 animate-fadeIn">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <label class="block text-xs font-extrabold text-cyan-300">
+              <label class="block text-xs font-extrabold text-cyan-300 whitespace-normal break-words">
                 انتخاب Rebuildable ID از انبارک بخش:
               </label>
-              <span id="assemblyWarehouseBadge" class="text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700">انبارک انتخاب نشده</span>
+              <span id="assemblyWarehouseBadge" class="text-[10px] font-mono font-bold text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded-lg border border-slate-700 max-w-full whitespace-normal break-words text-right leading-relaxed">انبارک انتخاب نشده</span>
             </div>
             <div class="space-y-2">
-              <div class="flex gap-2">
-                <input type="text" id="assemblyRebuildableInput" readonly placeholder="لطفاً قطعه را از انبارک بخش انتخاب کنید..." dir="ltr" class="flex-1 min-w-0 bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-mono text-left text-slate-100 outline-none cursor-pointer" onclick="openAssemblyWarehousePicker()">
-                <button type="button" onclick="openAssemblyWarehousePicker()" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition cursor-pointer shrink-0">
+              <div class="flex flex-wrap sm:flex-nowrap gap-2 items-stretch">
+                <textarea id="assemblyRebuildableInput" rows="1" readonly placeholder="لطفاً قطعه را از انبارک بخش انتخاب کنید..." dir="auto" class="flex-1 min-w-[160px] bg-slate-950 border border-cyan-500/50 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-sans text-right text-slate-100 outline-none cursor-pointer resize-none overflow-hidden leading-relaxed" onclick="openAssemblyWarehousePicker()"></textarea>
+                <button type="button" onclick="openAssemblyWarehousePicker()" class="w-full sm:w-auto px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition cursor-pointer shrink-0 whitespace-normal text-center leading-snug">
                   <span>انتخاب انبارک و قطعه</span>
                 </button>
               </div>
             </div>
-            <p class="text-[11px] text-cyan-200/80 leading-relaxed">
+            <p class="text-[11px] text-cyan-200/80 leading-relaxed break-words whitespace-normal">
               در فعالیت مونتاژ، قطعه قابل بازسازی (Rebuildable ID) از انبارک بخش انتخاب و به این تجهیز منتقل می‌شود و از موجودی انبارک کسر می‌گردد.
             </p>
           </div>
@@ -1776,12 +1776,12 @@
           <!-- ماژول ثبت زمان اختصاصی این فعالیت و دکمه افزودن (ADD) -->
           <div id="pendingDurationCard" class="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-3">
             <div class="flex items-center justify-between flex-wrap gap-2">
-              <span class="text-slate-200 font-extrabold flex items-center gap-1.5 text-xs">
-                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span class="text-slate-200 font-extrabold flex items-center gap-1.5 text-xs whitespace-normal break-words">
+                <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <span>مدت زمان این فعالیت:</span>
               </span>
               <!-- تب‌های سوئیچ بین حالت دستی و کرنومتر زنده -->
-              <div class="flex items-center p-0.5 bg-slate-900 rounded-lg border border-slate-700 text-[11px]">
+              <div class="flex flex-wrap items-center p-0.5 bg-slate-900 rounded-lg border border-slate-700 text-[11px] max-w-full">
                 <button type="button" id="pendingTabManualBtn" onclick="switchPendingTimeTab('manual')" class="px-2.5 py-1 rounded-md font-bold transition text-slate-950 bg-amber-400 shadow cursor-pointer">
                   ✏️ ورود دستی
                 </button>
@@ -1793,18 +1793,18 @@
 
             <!-- حالت دستی: ساعت و دقیقه -->
             <div id="pendingManualSection" class="space-y-2">
-              <div class="flex items-center gap-2" dir="ltr">
-                <div class="flex-1 relative">
+              <div class="flex flex-wrap items-center gap-2" dir="ltr">
+                <div class="flex-1 min-w-[70px] relative">
                   <input type="number" id="actHoursInput" min="0" max="999" placeholder="0" class="w-full bg-slate-900 border border-slate-700 hover:border-cyan-500 focus:border-cyan-500 rounded-xl px-2.5 py-1.5 text-xs font-mono text-center text-cyan-300 outline-none">
                   <span class="absolute left-2 top-1.5 text-[9px] text-slate-500 font-bold pointer-events-none">HR</span>
                 </div>
                 <span class="text-slate-500 font-bold text-sm">:</span>
-                <div class="flex-1 relative">
+                <div class="flex-1 min-w-[70px] relative">
                   <input type="number" id="actMinutesInput" min="0" max="59" placeholder="0" class="w-full bg-slate-900 border border-slate-700 hover:border-cyan-500 focus:border-cyan-500 rounded-xl px-2.5 py-1.5 text-xs font-mono text-center text-cyan-300 outline-none">
                   <span class="absolute left-2 top-1.5 text-[9px] text-slate-500 font-bold pointer-events-none">MIN</span>
                 </div>
                 <input type="hidden" id="actSecondsInput" value="0">
-                <span class="text-[11px] text-slate-400 font-sans" dir="rtl">ساعت و دقیقه</span>
+                <span class="text-[11px] text-slate-400 font-sans whitespace-normal" dir="rtl">ساعت و دقیقه</span>
               </div>
             </div>
 
@@ -1819,24 +1819,24 @@
                   <span id="pendingSwSeconds" class="text-2xl sm:text-3xl font-black text-amber-400">00</span>
                 </div>
                 <div class="flex items-center justify-center gap-1.5 text-[11px]">
-                  <span id="pendingSwStatusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
-                  <span id="pendingSwStatusText" class="text-slate-400 font-medium">آماده شروع تایمر این فعالیت</span>
+                  <span id="pendingSwStatusDot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+                  <span id="pendingSwStatusText" class="text-slate-400 font-medium whitespace-normal break-words">آماده شروع تایمر این فعالیت</span>
                 </div>
               </div>
 
-              <div class="grid grid-cols-2 gap-2">
-                <button type="button" id="pendingSwStartPauseBtn" onclick="togglePendingActivityStopwatch()" class="py-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-95 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition cursor-pointer">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" id="pendingSwStartPauseBtn" onclick="togglePendingActivityStopwatch()" class="py-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-95 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition cursor-pointer whitespace-normal text-center">
                   <span id="pendingSwStartText">شروع کرنومتر</span>
                 </button>
-                <button type="button" onclick="resetPendingActivityStopwatch()" class="py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 border border-slate-700 transition cursor-pointer">
+                <button type="button" onclick="resetPendingActivityStopwatch()" class="py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 border border-slate-700 transition cursor-pointer whitespace-normal text-center">
                   <span>صفر کردن</span>
                 </button>
               </div>
             </div>
 
             <!-- دکمه افزودن فعالیت (ADD) با ثبت خودکار زمان -->
-            <button type="button" id="addActivityBtn" onclick="addSelectedActivity()" class="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-95 text-slate-950 font-black rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/25 transition cursor-pointer">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+            <button type="button" id="addActivityBtn" onclick="addSelectedActivity()" class="w-full py-3 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-95 text-slate-950 font-black rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/25 transition cursor-pointer whitespace-normal text-center leading-snug">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
               <span>افزودن فعالیت (ADD) همراه با زمان ثبت‌شده</span>
             </button>
           </div>
@@ -1870,21 +1870,21 @@
 
         <!-- فهرست فعالیت‌های ثبت‌شده با دکمه ADD برای این گراف -->
         <div id="activitiesListSection" class="pt-2 border-t border-slate-800/90 space-y-2.5">
-          <div class="flex items-center justify-between text-xs text-slate-300">
-            <span class="font-bold flex items-center gap-1.5 text-amber-400">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+            <span class="font-bold flex items-center gap-1.5 text-amber-400 whitespace-normal break-words">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
               فعالیت‌های ثبت‌شده برای این رکورد:
             </span>
-            <span id="activitiesCountText" class="text-xs text-amber-300 font-mono font-bold bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700">۰ مورد</span>
+            <span id="activitiesCountText" class="text-xs text-amber-300 font-mono font-bold bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700 shrink-0">۰ مورد</span>
           </div>
 
           <!-- اعلان مجموع زمان کلی فعالیت‌های ثبت‌شده تفکیکی -->
-          <div id="activitiesDurationSummaryNote" class="hidden text-xs text-emerald-300 bg-emerald-950/70 border border-emerald-800/70 p-3 rounded-2xl flex items-center justify-between shadow-sm">
-            <span class="flex items-center gap-2 font-bold">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+          <div id="activitiesDurationSummaryNote" class="hidden text-xs text-emerald-300 bg-emerald-950/70 border border-emerald-800/70 p-3 rounded-2xl flex flex-wrap items-center justify-between gap-2 shadow-sm">
+            <span class="flex items-center gap-2 font-bold whitespace-normal break-words">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
               <span>مجموع کل زمان فعالیت‌ها:</span>
             </span>
-            <span id="activitiesDurationSummaryValue" class="font-mono font-black text-amber-300 text-xs sm:text-sm">0 ساعت و 0 دقیقه</span>
+            <span id="activitiesDurationSummaryValue" class="font-mono font-black text-amber-300 text-xs sm:text-sm whitespace-normal break-words">0 ساعت و 0 دقیقه</span>
           </div>
 
           <div id="addedActivitiesContainer" class="flex flex-col gap-2">
@@ -1903,9 +1903,9 @@
 
       <!-- کارت ۵: توضیحات تکمیلی (اختیاری) -->
       <div class="bg-slate-900/90 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-lg space-y-2">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
           <label for="reportNotesInput" class="text-sm font-extrabold text-amber-400 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
             <span>توضیحات تکمیلی</span>
           </label>
           <span class="text-xs text-slate-400 font-medium">(اختیاری)</span>
@@ -1915,29 +1915,29 @@
 
       <!-- کارت ۴: همکاران همراه در این فعالیت -->
       <div class="bg-slate-900/90 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-lg space-y-3">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <h2 class="text-sm font-extrabold text-amber-400 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800 pb-2.5">
+          <h2 class="text-sm font-extrabold text-amber-400 flex items-center gap-2 whitespace-normal break-words">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
             <span>همکاران همراه در این فعالیت</span>
           </h2>
-          <span class="text-[11px] text-slate-400">جستجو و درج خودکار با شماره پرسنلی</span>
+          <span class="text-[11px] text-slate-400 whitespace-normal break-words">جستجو و درج خودکار با شماره پرسنلی</span>
         </div>
 
         <div class="space-y-1.5">
-          <div class="flex gap-2">
+          <div class="flex flex-wrap sm:flex-nowrap gap-2">
             <input type="text" id="colleaguePersonnelInput" 
                    placeholder="شماره پرسنلی همکار" 
                    oninput="handleColleagueInput(this.value)" 
                    onkeydown="if(event.key==='Enter'){event.preventDefault();addColleague();}"
-                   class="flex-1 bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2 text-sm font-mono text-slate-100 outline-none">
-            <button type="button" onclick="addColleague()" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-95 text-slate-950 font-bold rounded-xl text-xs sm:text-sm flex items-center gap-1.5 transition shadow">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                   class="flex-1 min-w-[160px] bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2 text-sm font-mono text-slate-100 outline-none">
+            <button type="button" onclick="addColleague()" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-95 text-slate-950 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow shrink-0">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               <span>افزودن</span>
             </button>
           </div>
 
           <!-- پیش‌نمایش زنده نام پرسنل در حال تایپ بر اساس فایل اکسل -->
-          <div id="colleagueMatchPreview" class="min-h-[20px] text-xs transition-all"></div>
+          <div id="colleagueMatchPreview" class="min-h-[20px] text-xs transition-all break-words whitespace-normal"></div>
         </div>
 
         <!-- فهرست همکاران افزوده شده -->
@@ -1948,12 +1948,12 @@
 
       <!-- کارت ۵: تصویر تجهیز و محیط کار (انتقال‌یافته به بالای ماژول زمان و تاریخ طبق درخواست کاربر) -->
       <div id="photosCard" class="bg-slate-900/90 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-lg space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <h2 class="text-sm font-extrabold text-amber-400 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <h2 class="text-sm font-extrabold text-amber-400 flex items-center gap-2 whitespace-normal break-words">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             <span>تصویر تجهیز و محیط کار</span>
           </h2>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span id="photosCountBadge" class="hidden text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold font-mono">۰ تصویر الحاق‌شده</span>
             <span class="text-[11px] text-slate-300 font-medium">(پشتیبانی از چندین عکس)</span>
           </div>
@@ -1969,7 +1969,7 @@
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
             <button type="button" onclick="document.getElementById('cameraFileInput').click()" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs sm:text-sm rounded-xl flex items-center gap-1.5 shadow transition active:scale-95">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
               <span>ثبت یا انتخاب عکس دیگر</span>
             </button>
             <button type="button" onclick="removeAllCapturedPhotos()" class="px-3 py-2 bg-red-950/60 hover:bg-red-900/80 text-red-300 border border-red-800/50 rounded-xl text-xs font-bold transition">
@@ -1993,14 +1993,14 @@
         
         <!-- ساعت و تاریخ شمسی -->
         <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-lg space-y-2">
-          <div class="flex items-center justify-between text-xs text-slate-400 border-b border-slate-800 pb-2">
-            <span class="font-bold text-amber-400 flex items-center gap-1.5">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 border-b border-slate-800 pb-2">
+            <span class="font-bold text-amber-400 flex items-center gap-1.5 whitespace-normal break-words">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
               زمان و تاریخ ثبت (شمسی)
             </span>
-            <span class="text-[10px] bg-slate-800 px-2 py-0.5 rounded text-slate-300">خودکار</span>
+            <span class="text-[10px] bg-slate-800 px-2 py-0.5 rounded text-slate-300 shrink-0">خودکار</span>
           </div>
-          <div id="liveJalaliDateText" class="text-sm font-bold text-slate-100 pt-1">
+          <div id="liveJalaliDateText" class="text-sm font-bold text-slate-100 pt-1 break-words whitespace-normal">
             در حال دریافت زمان سیستم...
           </div>
           <p class="text-[11px] text-slate-400">زمان دقیق لحظه‌ای همراه با رکورد در دیتابیس قفل می‌شود.</p>
@@ -2008,26 +2008,26 @@
 
         <!-- موقعیت جغرافیایی GPS (ثبت خودکار و بروزرسانی هر ۱۰ ثانیه) -->
         <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-lg space-y-2.5">
-          <div class="flex items-center justify-between text-xs text-slate-400 border-b border-slate-800 pb-2">
-            <span class="font-bold text-amber-400 flex items-center gap-1.5">
-              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 border-b border-slate-800 pb-2">
+            <span class="font-bold text-amber-400 flex items-center gap-1.5 whitespace-normal break-words">
+              <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
               موقعیت مکانی خودکار (GPS)
             </span>
-            <div class="flex items-center gap-2">
-              <span class="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold flex items-center gap-1.5" title="موقعیت مکانی به صورت خودکار هر ۱۰ ثانیه به‌روزرسانی می‌شود">
-                <span id="gpsIndicator" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold flex items-center gap-1.5 whitespace-normal" title="موقعیت مکانی به صورت خودکار هر ۱۰ ثانیه به‌روزرسانی می‌شود">
+                <span id="gpsIndicator" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
                 <span>بروزرسانی هر ۱۰ ثانیه</span>
               </span>
               <button type="button" onclick="updateGPSLocation(true)" class="text-[11px] text-blue-400 hover:text-blue-300 underline font-medium">بروزرسانی دستی</button>
             </div>
           </div>
-          <div id="gpsStatusText" class="text-xs text-slate-200 font-medium flex items-center gap-1.5">
-            <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            <span>در حال برقراری اتصال خودکار با ماهواره‌های GPS...</span>
+          <div id="gpsStatusText" class="text-xs text-slate-200 font-medium flex items-center gap-1.5 break-words whitespace-normal">
+            <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+            <span class="break-words whitespace-normal">در حال برقراری اتصال خودکار با ماهواره‌های GPS...</span>
           </div>
-          <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-0.5">
-            <span id="gpsCoordsText">عرض: --- | طول: ---</span>
-            <button id="viewOnMapBtn" type="button" class="hidden text-blue-400 hover:underline font-sans font-medium text-xs">مشاهده روی نقشه</button>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400 pt-0.5">
+            <span id="gpsCoordsText" class="break-all whitespace-normal">عرض: --- | طول: ---</span>
+            <button id="viewOnMapBtn" type="button" class="hidden text-blue-400 hover:underline font-sans font-medium text-xs shrink-0">مشاهده روی نقشه</button>
           </div>
         </div>
 
@@ -4050,16 +4050,16 @@
   </div>
 
   <!-- مودال انتخاب انبارک بخش (ویژه مدیر اتوماسیون، ادمین نرم‌افزار و سرپرستان بخش‌ها) -->
-  <div id="warehousePickerModal" onclick="if(event.target === this) closeModal('warehousePickerModal')" class="hidden fixed inset-0 z-[1050] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
-    <div class="w-full max-w-lg bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl p-5 space-y-4 my-8 text-right max-h-[88vh] flex flex-col">
-      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3 shrink-0">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+  <div id="warehousePickerModal" onclick="if(event.target === this) closeModal('warehousePickerModal')" class="hidden fixed inset-0 z-[1050] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2.5 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl p-3.5 sm:p-5 space-y-3.5 my-4 sm:my-8 text-right max-h-[90vh] flex flex-col">
+      <div class="flex items-start justify-between gap-2.5 border-b border-slate-800 pb-3 shrink-0">
+        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
           </div>
-          <div class="min-w-0">
-            <h3 class="text-sm sm:text-base font-extrabold text-amber-300">انتخاب انبارک بخش</h3>
-            <p id="warehousePickerScopeSubtitle" class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">انبارک مورد نظر را از لیست زیر انتخاب فرمایید</p>
+          <div class="min-w-0 flex-1">
+            <h3 class="text-sm sm:text-base font-extrabold text-amber-300 whitespace-normal break-words">انتخاب انبارک بخش</h3>
+            <p id="warehousePickerScopeSubtitle" class="text-[11px] text-slate-300 mt-0.5 leading-relaxed whitespace-normal break-words">انبارک مورد نظر را از لیست زیر انتخاب فرمایید</p>
           </div>
         </div>
         <button type="button" onclick="closeModal('warehousePickerModal')" class="text-slate-400 hover:text-slate-200 cursor-pointer p-1 shrink-0" title="بستن">
@@ -4084,16 +4084,16 @@
   </div>
 
   <!-- مودال انتخاب قطعه از انبارک بخش (ویژه فعالیت مونتاژ) -->
-  <div id="assemblyWarehousePickerModal" onclick="if(event.target === this) closeModal('assemblyWarehousePickerModal')" class="hidden fixed inset-0 z-[1060] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
-    <div class="w-full max-w-lg bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl p-5 space-y-4 my-8 text-right max-h-[88vh] flex flex-col">
-      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3 shrink-0">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+  <div id="assemblyWarehousePickerModal" onclick="if(event.target === this) closeModal('assemblyWarehousePickerModal')" class="hidden fixed inset-0 z-[1060] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2.5 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-slate-900 border border-amber-500/40 rounded-2xl shadow-2xl p-3.5 sm:p-5 space-y-3.5 my-4 sm:my-8 text-right max-h-[90vh] flex flex-col">
+      <div class="flex items-start justify-between gap-2.5 border-b border-slate-800 pb-3 shrink-0">
+        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
           </div>
-          <div class="min-w-0">
-            <h3 class="text-sm sm:text-base font-extrabold text-amber-300">انتخاب قطعه از انبارک بخش (مونتاژ)</h3>
-            <p id="assemblyWarehousePickerSubtitle" class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">انبارک و قطعه قابل بازسازی مورد نظر را انتخاب فرمایید</p>
+          <div class="min-w-0 flex-1">
+            <h3 class="text-sm sm:text-base font-extrabold text-amber-300 whitespace-normal break-words">انتخاب قطعه از انبارک بخش (مونتاژ)</h3>
+            <p id="assemblyWarehousePickerSubtitle" class="text-[11px] text-slate-300 mt-0.5 leading-relaxed whitespace-normal break-words">انبارک و قطعه قابل بازسازی مورد نظر را انتخاب فرمایید</p>
           </div>
         </div>
         <button type="button" onclick="closeModal('assemblyWarehousePickerModal')" class="text-slate-400 hover:text-slate-200 cursor-pointer p-1 shrink-0" title="بستن">
