@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.23';
+var APP_VERSION = '3.3.24';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -5601,7 +5601,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.23 called');
+  console.log('resetGraphForm v3.3.24 called');
   
   const safeSet = (id, val) => {
     try {
@@ -8247,6 +8247,8 @@ function buildExpandedReportRowsForRecord(r) {
             whAssetId: rawWh,
             whUnitHint: String(c.warehouseUnit || baseRow.unit || '').trim(),
             whDescHint: String(c.warehouseDescription || '').trim(),
+            actType: String(actType || r.activityType || 'مونتاژ تجهیزات').trim(),
+            actObj: actObj || null,
           });
         }
       }
@@ -8321,6 +8323,32 @@ function buildExpandedReportRowsForRecord(r) {
       const whShort = resolvedWh.short || t.whAssetId;
       const whDesc = t.whDescHint || (t.whUnitHint ? `انبارک ${t.whUnitHint}` : 'انبارک بخش');
 
+      const aObjAsm = t.actObj;
+      const aDurValAsm = aObjAsm
+        ? (aObjAsm.durationFormatted || aObjAsm.durationDigital || (aObjAsm.durationTotalSeconds ? `${aObjAsm.durationTotalSeconds} ثانیه` : ''))
+        : '';
+      const asmDurationValue = (baseRow.durationValue && baseRow.durationValue !== '---')
+        ? baseRow.durationValue
+        : (aDurValAsm || '---');
+      const asmDurationMethod = (asmDurationValue !== '---')
+        ? ((baseRow.durationMethod && baseRow.durationMethod !== '---' && baseRow.durationMethod !== 'نامشخص')
+            ? baseRow.durationMethod
+            : (aObjAsm && aObjAsm.durationMethod ? (String(aObjAsm.durationMethod).includes('کرنومتر') ? 'اتوماتیک (کرنومتر)' : aObjAsm.durationMethod) : 'دستی'))
+        : '---';
+      const asmDurationWithMethod = asmDurationValue !== '---'
+        ? `${asmDurationValue} (${asmDurationMethod})`
+        : '---';
+
+      const asmActivityWithoutTime = String(baseRow.activityFull || '')
+        .replace(/\s*به زمان:\s*[^|]+?(?=\s*\||$)/g, '')
+        .trim() || (t.actType || 'مونتاژ تجهیزات');
+
+      let asmActivityFull = String(baseRow.activityFull || '').trim() || (t.actType || 'مونتاژ تجهیزات');
+      if (asmDurationValue !== '---' && !asmActivityFull.includes('به زمان:')) {
+        asmActivityFull = `${asmActivityFull} به زمان: ${asmDurationValue} (${asmDurationMethod})`;
+      }
+
+      // سطر اول: انتقال از انبارک بخش (بدون زمان)
       expanded.push({
         ...baseRow,
         asett: whDisplay,
@@ -8332,6 +8360,10 @@ function buildExpandedReportRowsForRecord(r) {
         rebuildableEntries: [{ code: 'کسر از انبارک', desc: whDesc }],
         rebuildableWithDesc: 'کسر از انبارک',
         transferInfo: 'انتقال از انبارک بخش',
+        activityFull: asmActivityWithoutTime,
+        durationValue: '---',
+        durationMethod: '---',
+        durationWithMethod: '---',
       });
 
       const resolvedField = resolveFullAssetInfo(t.fieldAsettRaw, [t.assembledReb]);
@@ -8339,6 +8371,7 @@ function buildExpandedReportRowsForRecord(r) {
       const fieldDesc = findAssetDescriptionByAsett(fieldDisplay) || t.fieldDescHint || '';
       const fieldDescList = fieldDesc ? [fieldDesc] : [];
 
+      // سطر دوم: مونتاژ تجهیز (دارای مدت زمان ثبت‌شده کامل)
       expanded.push({
         ...baseRow,
         asett: fieldDisplay,
@@ -8350,6 +8383,10 @@ function buildExpandedReportRowsForRecord(r) {
         rebuildableEntries: [{ code: t.assembledReb, desc: fieldDesc }],
         rebuildableWithDesc: fieldDesc ? `${t.assembledReb} - ${fieldDesc}` : t.assembledReb,
         transferInfo: 'مونتاژ تجهیز',
+        activityFull: asmActivityFull,
+        durationValue: asmDurationValue,
+        durationMethod: asmDurationMethod,
+        durationWithMethod: asmDurationWithMethod,
       });
       return;
     }
