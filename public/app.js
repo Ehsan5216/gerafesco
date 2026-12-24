@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.22';
+var APP_VERSION = '3.3.23';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -5601,7 +5601,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.22 called');
+  console.log('resetGraphForm v3.3.23 called');
   
   const safeSet = (id, val) => {
     try {
@@ -10816,20 +10816,17 @@ function playStampImpactSound() {
 
 let _reportSavedBannerTimer = null;
 let _reportSavedBannerHideTimer = null;
-let _stampImpactTimer = null;
-let _stampRevealTimer = null;
+let _stampAnimRafId = null;
 
 function clearReportSavedTimers() {
   if (_reportSavedBannerTimer) { clearTimeout(_reportSavedBannerTimer); _reportSavedBannerTimer = null; }
   if (_reportSavedBannerHideTimer) { clearTimeout(_reportSavedBannerHideTimer); _reportSavedBannerHideTimer = null; }
-  if (_stampImpactTimer) { clearTimeout(_stampImpactTimer); _stampImpactTimer = null; }
-  if (_stampRevealTimer) { clearTimeout(_stampRevealTimer); _stampRevealTimer = null; }
+  if (_stampAnimRafId) { cancelAnimationFrame(_stampAnimRafId); _stampAnimRafId = null; }
 }
 
 function hideReportSavedBanner() {
   clearReportSavedTimers();
   const overlay = document.getElementById('reportSavedBannerOverlay');
-  const stage = document.getElementById('reportSavedStageWrap');
   const box = document.getElementById('reportSavedBannerBox');
   const hand = document.getElementById('reportStampHandWrap');
   const shadow = document.getElementById('stampContactShadow');
@@ -10837,29 +10834,31 @@ function hideReportSavedBanner() {
   const ripple2 = document.getElementById('stampSecondaryRipple');
   const content = document.getElementById('reportSavedStampContent');
   if (!overlay) return;
-  overlay.classList.add('opacity-0');
-  if (stage) stage.classList.remove('stamp-stage-jolt');
-  if (hand) hand.classList.remove('stamp-hand-active');
-  if (shadow) shadow.classList.remove('stamp-shadow-active');
-  if (ripple) ripple.classList.remove('stamp-ripple-burst');
-  if (ripple2) ripple2.classList.remove('stamp-ripple-burst-slow');
-  if (box) {
-    box.classList.remove('scale-100', 'stamp-box-shake-3s');
-    box.classList.add('scale-95');
+
+  overlay.style.opacity = '0';
+  if (hand) {
+    hand.style.opacity = '0';
+    hand.style.transform = 'translate3d(28px, 60vh, 0) scale(1.4)';
   }
+  if (shadow) shadow.style.opacity = '0';
+  if (ripple) ripple.style.opacity = '0';
+  if (ripple2) ripple2.style.opacity = '0';
+  if (box) {
+    box.style.transform = 'translate3d(0, 0, 0) scale(0.95)';
+  }
+
   _reportSavedBannerHideTimer = setTimeout(() => {
     overlay.classList.add('hidden');
     if (content) {
-      content.classList.remove('opacity-100', 'scale-100', 'stamp-ink-reveal');
-      content.classList.add('opacity-0', 'scale-125');
+      content.style.opacity = '0';
+      content.style.transform = 'scale(1.25)';
     }
     _reportSavedBannerHideTimer = null;
-  }, 250);
+  }, 240);
 }
 
 function showReportSavedBanner() {
   const overlay = document.getElementById('reportSavedBannerOverlay');
-  const stage = document.getElementById('reportSavedStageWrap');
   const box = document.getElementById('reportSavedBannerBox');
   const hand = document.getElementById('reportStampHandWrap');
   const shadow = document.getElementById('stampContactShadow');
@@ -10870,78 +10869,213 @@ function showReportSavedBanner() {
 
   clearReportSavedTimers();
 
-  if (stage) stage.classList.remove('stamp-stage-jolt');
-  if (hand) hand.classList.remove('stamp-hand-active');
-  if (shadow) shadow.classList.remove('stamp-shadow-active');
-  if (ripple) ripple.classList.remove('stamp-ripple-burst');
-  if (ripple2) ripple2.classList.remove('stamp-ripple-burst-slow');
-  if (box) {
-    box.classList.remove('stamp-box-shake-3s', 'scale-100');
-    box.classList.add('scale-95');
+  // آماده‌سازی وضعیت اولیه عناصر پیش از شروع انیمیشن فریم‌به‌فریم (مقاوم در برابر تنظیمات کاهش حرکت موبایل)
+  if (box) box.style.transform = 'translate3d(0, 0, 0) scale(0.95)';
+  if (shadow) {
+    shadow.style.opacity = '0';
+    shadow.style.transform = 'translate3d(-50%, -50%, 0) scale(1.35)';
+  }
+  if (ripple) {
+    ripple.style.opacity = '0';
+    ripple.style.transform = 'translate3d(-50%, -50%, 0) scale(0.25)';
+  }
+  if (ripple2) {
+    ripple2.style.opacity = '0';
+    ripple2.style.transform = 'translate3d(-50%, -50%, 0) scale(0.25)';
   }
   if (content) {
-    content.classList.remove('opacity-100', 'scale-100', 'stamp-ink-reveal');
-    content.classList.add('opacity-0', 'scale-125');
+    content.style.opacity = '0';
+    content.style.transform = 'scale(1.25)';
+  }
+
+  const vh = Math.max(window.innerHeight || 640, 480);
+  const startY = Math.round(vh * 0.56);
+  const exitY = Math.round(vh * 0.62);
+
+  if (hand) {
+    hand.style.opacity = '0';
+    hand.style.transform = `translate3d(24px, ${startY}px, 0) scale(1.52) rotate(12deg)`;
   }
 
   overlay.classList.remove('hidden');
   void overlay.offsetWidth;
+  overlay.style.opacity = '1';
 
-  requestAnimationFrame(() => {
-    overlay.classList.remove('opacity-0');
-    if (box) {
-      box.classList.remove('scale-95');
-      box.classList.add('scale-100');
-    }
-    if (hand) {
-      void hand.offsetWidth;
-      hand.classList.add('stamp-hand-active');
-    }
-    if (shadow) {
-      void shadow.offsetWidth;
-      shadow.classList.add('stamp-shadow-active');
-    }
-  });
+  const startTime = performance.now();
+  const IMPACT_MS = 300;       // زمان برخورد مهر از پایین صفحه
+  const HOLD_DURATION_MS = 3000; // ۳ ثانیه تمام لرزش و ماندن مهر در محل
+  const LIFT_START_MS = IMPACT_MS + HOLD_DURATION_MS; // 3300ms
+  const END_MS = 3820;
 
-  // لحظه کوبیده شدن مهر بزرگ از پایین صفحه (~285ms): صدای بلند + لرزش ۳ ثانیه‌ای + ویبره ممتد
-  _stampImpactTimer = setTimeout(() => {
-    playStampImpactSound();
-    if (navigator.vibrate) {
-      try {
-        navigator.vibrate([200, 60, 180, 60, 170, 60, 160, 60, 150, 60, 140, 60, 130, 60, 120]);
-      } catch (e) {}
-    }
-    if (stage) {
-      void stage.offsetWidth;
-      stage.classList.add('stamp-stage-jolt');
-    }
-    if (box) {
-      void box.offsetWidth;
-      box.classList.add('stamp-box-shake-3s');
-    }
-    if (ripple) {
-      void ripple.offsetWidth;
-      ripple.classList.add('stamp-ripple-burst');
-    }
-    if (ripple2) {
-      void ripple2.offsetWidth;
-      ripple2.classList.add('stamp-ripple-burst-slow');
-    }
-    _stampImpactTimer = null;
-  }, 285);
+  let impactFired = false;
+  let revealFired = false;
 
-  // پس از ۳ ثانیه نگه داشتن و لرزش مهر در محل (285ms + 3000ms = 3285ms)، مهر برداشته شده و «گزارش ثبت شد» نمایان می‌شود
-  _stampRevealTimer = setTimeout(() => {
-    if (content) {
-      content.classList.remove('opacity-0', 'scale-125');
-      content.classList.add('opacity-100', 'scale-100', 'stamp-ink-reveal');
+  const step = (now) => {
+    const t = now - startTime;
+
+    // ۱. بالا آمدن سریع و بزرگ مهر از پایین صفحه (0 -> 160ms)
+    if (t < 160) {
+      const p = Math.min(1, t / 160);
+      const easeOut = 1 - Math.pow(1 - p, 3);
+      const x = 24 + (-30 * easeOut);
+      const y = startY + ((-28 - startY) * easeOut);
+      const sc = 1.52 + ((1.22 - 1.52) * easeOut);
+      const rot = 12 + ((-5 - 12) * easeOut);
+      const op = Math.min(1, t / 55);
+      if (hand) {
+        hand.style.opacity = String(op);
+        hand.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+      }
+      if (box) {
+        const bSc = 0.95 + 0.05 * easeOut;
+        box.style.transform = `translate3d(0, 0, 0) scale(${bSc.toFixed(3)})`;
+      }
+      if (shadow) {
+        shadow.style.opacity = String((0.18 * easeOut).toFixed(3));
+        shadow.style.transform = `translate3d(-50%, -50%, 0) scale(${(1.35 - 0.2 * easeOut).toFixed(3)})`;
+      }
     }
-    _stampRevealTimer = null;
-  }, 3320);
+    // ۲. کوبیده شدن شتاب‌دار مهر روی کادر (160 -> 300ms)
+    else if (t < IMPACT_MS) {
+      const p = Math.min(1, (t - 160) / (IMPACT_MS - 160));
+      const easeIn = p * p;
+      const x = -6 * (1 - easeIn);
+      const y = -28 + (44 * easeIn);
+      const sc = 1.22 + ((0.96 - 1.22) * easeIn);
+      const rot = -5 * (1 - easeIn);
+      if (hand) {
+        hand.style.opacity = '1';
+        hand.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+      }
+      if (shadow) {
+        shadow.style.opacity = String((0.18 + 0.54 * easeIn).toFixed(3));
+        shadow.style.transform = `translate3d(-50%, -50%, 0) scale(${(1.15 - 0.15 * easeIn).toFixed(3)})`;
+      }
+    }
+    // ۳. لحظه برخورد + ۳ ثانیه لرزش و ماندن مهر در محل (300 -> 3300ms)
+    else if (t < LIFT_START_MS) {
+      if (!impactFired) {
+        impactFired = true;
+        playStampImpactSound();
+        if (navigator.vibrate) {
+          try {
+            navigator.vibrate([220, 60, 200, 60, 180, 60, 170, 60, 160, 60, 150, 60, 140, 60, 130, 60, 120]);
+          } catch (e) {}
+        }
+      }
+
+      const holdT = t - IMPACT_MS; // 0 .. 3000ms
+      const holdP = Math.min(1, holdT / HOLD_DURATION_MS);
+
+      // ضربه اولیه کوبنده در ۳۸۰ میلی‌ثانیه اول + لرزش ممتد و طبیعی در ادامه ۳ ثانیه
+      const slamBurst = holdT < 380 ? (1 - holdT / 380) * 9.5 : 0;
+      const steadyVib = (1 - holdP * 0.45) * 3.8;
+      const amp = slamBurst + steadyVib;
+
+      const jx = Math.sin(holdT * 0.088) * amp + Math.cos(holdT * 0.145) * (amp * 0.42);
+      const jy = Math.cos(holdT * 0.097) * (amp * 0.88) + Math.sin(holdT * 0.165) * (amp * 0.35);
+      const jrot = Math.sin(holdT * 0.072) * (1.8 * (1 - holdP * 0.6));
+      const slamSquash = holdT < 180 ? (-0.045 * Math.sin((holdT / 180) * Math.PI)) : 0;
+
+      if (hand) {
+        hand.style.opacity = '1';
+        hand.style.transform = `translate3d(${(jx * 0.65).toFixed(1)}px, ${(16 + jy * 0.65).toFixed(1)}px, 0) scale(${(0.965 + slamSquash * 0.4).toFixed(3)}) rotate(${(jrot * 0.5).toFixed(2)}deg)`;
+      }
+      if (box) {
+        box.style.transform = `translate3d(${jx.toFixed(1)}px, ${jy.toFixed(1)}px, 0) scale(${(1 + slamSquash).toFixed(3)}) rotate(${jrot.toFixed(2)}deg)`;
+      }
+      if (shadow) {
+        shadow.style.opacity = String((0.72 - 0.1 * holdP).toFixed(3));
+        shadow.style.transform = 'translate3d(-50%, -50%, 0) scale(1)';
+      }
+
+      // موج ضربه اولیه
+      if (ripple) {
+        if (holdT < 680) {
+          const rp = holdT / 680;
+          const rEase = 1 - Math.pow(1 - rp, 3);
+          ripple.style.opacity = String((0.95 * (1 - rp)).toFixed(3));
+          ripple.style.transform = `translate3d(-50%, -50%, 0) scale(${(0.25 + 3.1 * rEase).toFixed(3)})`;
+        } else {
+          ripple.style.opacity = '0';
+        }
+      }
+      if (ripple2) {
+        if (holdT >= 70 && holdT < 1050) {
+          const rp2 = (holdT - 70) / 980;
+          const rEase2 = 1 - Math.pow(1 - rp2, 3);
+          ripple2.style.opacity = String((0.8 * (1 - rp2)).toFixed(3));
+          ripple2.style.transform = `translate3d(-50%, -50%, 0) scale(${(0.25 + 3.5 * rEase2).toFixed(3)})`;
+        } else {
+          ripple2.style.opacity = '0';
+        }
+      }
+    }
+    // ۴. پس از ۳ ثانیه: برداشتن مهر و نمایش عبارت «گزارش ثبت شد» به ترتیب قبل (3300 -> 3820ms)
+    else if (t < END_MS) {
+      if (!revealFired) {
+        revealFired = true;
+        if (content) {
+          content.style.opacity = '1';
+          content.style.transform = 'scale(1)';
+        }
+        if (box) box.style.transform = 'translate3d(0, 0, 0) scale(1)';
+        if (ripple) ripple.style.opacity = '0';
+        if (ripple2) ripple2.style.opacity = '0';
+      }
+
+      const liftT = t - LIFT_START_MS; // 0 .. 520ms
+      if (liftT < 170) {
+        const p = liftT / 170;
+        const easeOut = 1 - Math.pow(1 - p, 2);
+        const x = 8 * easeOut;
+        const y = 16 + (-38 * easeOut);
+        const sc = 0.965 + 0.16 * easeOut;
+        const rot = -4 * easeOut;
+        if (hand) {
+          hand.style.opacity = '1';
+          hand.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+        }
+        if (shadow) {
+          shadow.style.opacity = String((0.62 * (1 - easeOut)).toFixed(3));
+          shadow.style.transform = `translate3d(-50%, -50%, 0) scale(${(1 + 0.3 * easeOut).toFixed(3)})`;
+        }
+      } else {
+        const p = Math.min(1, (liftT - 170) / (END_MS - LIFT_START_MS - 170));
+        const easeIn = p * p;
+        const x = 8 + (42 * easeIn);
+        const y = -22 + ((exitY + 22) * easeIn);
+        const sc = 1.125 + (0.35 * easeIn);
+        const rot = -4 + (18 * easeIn);
+        const op = Math.max(0, 1 - easeIn * 1.15);
+        if (hand) {
+          hand.style.opacity = op.toFixed(3);
+          hand.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+        }
+        if (shadow) shadow.style.opacity = '0';
+      }
+    }
+    // ۵. پایان چرخه انیمیشن و نمایش کامل «گزارش ثبت شد»
+    else {
+      if (hand) hand.style.opacity = '0';
+      if (shadow) shadow.style.opacity = '0';
+      if (box) box.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      if (content) {
+        content.style.opacity = '1';
+        content.style.transform = 'scale(1)';
+      }
+      _stampAnimRafId = null;
+      return;
+    }
+
+    _stampAnimRafId = requestAnimationFrame(step);
+  };
+
+  _stampAnimRafId = requestAnimationFrame(step);
 
   _reportSavedBannerTimer = setTimeout(() => {
     hideReportSavedBanner();
-  }, 6300);
+  }, 6400);
 }
 
 function openModal(id) {
@@ -11449,6 +11583,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const graphForm = document.getElementById('graphRegistrationForm');
   if (graphForm) graphForm.addEventListener('submit', handleGraphFormSubmit);
+
+  const submitGraphBtn = document.getElementById('submitGraphBtn');
+  if (submitGraphBtn) {
+    submitGraphBtn.addEventListener('pointerdown', unlockStampAudioContext, { passive: true });
+    submitGraphBtn.addEventListener('touchstart', unlockStampAudioContext, { passive: true });
+  }
 
   const authForm = document.getElementById('personnelAuthForm');
   if (authForm) {
