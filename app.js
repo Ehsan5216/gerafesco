@@ -10477,10 +10477,15 @@ function showToast(message, type = 'info') {
 }
 
 let _reportSavedBannerTimer = null;
+let _reportSavedBannerHideTimer = null;
 function hideReportSavedBanner() {
   if (_reportSavedBannerTimer) {
     clearTimeout(_reportSavedBannerTimer);
     _reportSavedBannerTimer = null;
+  }
+  if (_reportSavedBannerHideTimer) {
+    clearTimeout(_reportSavedBannerHideTimer);
+    _reportSavedBannerHideTimer = null;
   }
   const overlay = document.getElementById('reportSavedBannerOverlay');
   const box = document.getElementById('reportSavedBannerBox');
@@ -10490,8 +10495,9 @@ function hideReportSavedBanner() {
     box.classList.remove('scale-100');
     box.classList.add('scale-95');
   }
-  setTimeout(() => {
+  _reportSavedBannerHideTimer = setTimeout(() => {
     overlay.classList.add('hidden');
+    _reportSavedBannerHideTimer = null;
   }, 250);
 }
 
@@ -10503,6 +10509,10 @@ function showReportSavedBanner() {
   if (_reportSavedBannerTimer) {
     clearTimeout(_reportSavedBannerTimer);
     _reportSavedBannerTimer = null;
+  }
+  if (_reportSavedBannerHideTimer) {
+    clearTimeout(_reportSavedBannerHideTimer);
+    _reportSavedBannerHideTimer = null;
   }
 
   overlay.classList.remove('hidden');
