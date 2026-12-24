@@ -133,6 +133,8 @@
     window.filterAssemblyWarehouseList = window.filterAssemblyWarehouseList || function() {};
     window.onAssemblyWarehouseFilterChange = window.onAssemblyWarehouseFilterChange || function() {};
     window.clearAssemblySelection = window.clearAssemblySelection || function() {};
+    window.showReportSavedBanner = window.showReportSavedBanner || function() {};
+    window.hideReportSavedBanner = window.hideReportSavedBanner || function() {};
     window.cancelPwaExit = window.cancelPwaExit || function() {};
     window.confirmPwaExit = window.confirmPwaExit || function() {};
     window.openActivityTimeModal = window.openActivityTimeModal || function() {};
@@ -1256,7 +1258,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.18</span>
+              <span id="appHeaderVersionBadge">v3.3.19</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -3861,7 +3863,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">نگارش پروژه:</span>
-            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.18</span>
+            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.19</span>
           </div>
           <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition cursor-pointer shadow">
             <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -4013,6 +4015,20 @@
 
   <!-- حفظ سازگاری با توابع قدیمی -->
   <div id="iosInstallModal" class="hidden"></div>
+
+  <!-- کادر هایلایت سبز پیام «گزارش ثبت شد» (فعال در حالت آنلاین و آفلاین برای همه فعالیت‌ها) -->
+  <div id="reportSavedBannerOverlay" onclick="hideReportSavedBanner()" class="hidden fixed inset-0 z-[1200] flex items-center justify-center p-4 bg-black/35 backdrop-blur-[2px] cursor-pointer transition-opacity duration-300 opacity-0" role="status" aria-live="assertive">
+    <div class="max-w-md w-full bg-emerald-100 border-[3px] border-emerald-500 ring-4 ring-emerald-400/50 rounded-3xl px-8 py-7 shadow-2xl shadow-emerald-500/40 flex flex-col items-center justify-center gap-3 text-center transform transition-transform duration-300 scale-95" id="reportSavedBannerBox">
+      <div class="w-16 h-16 rounded-full bg-emerald-500 border-4 border-emerald-200 flex items-center justify-center shadow-lg shadow-emerald-500/40">
+        <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+        </svg>
+      </div>
+      <div class="text-2xl sm:text-4xl font-black text-emerald-700 tracking-tight leading-snug">
+        گزارش ثبت شد
+      </div>
+    </div>
+  </div>
 
   <!-- ظرف اعلان‌های شناور (Toast Container) -->
   <div id="toastContainer" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 space-y-2 pointer-events-none">
@@ -4201,6 +4217,6 @@
   <!-- بارگذاری اطلاعات اولیه پرسنل از فایل استخراج‌شده از اکسل -->
   <script src="personnel-data.js?v=3"></script>
   <!-- بارگذاری هسته منطق و عملیات مرکزی سیستم -->
-  <script src="app.js?v=3.3.18"></script>
+  <script src="app.js?v=3.3.19"></script>
 </body>
 </html>

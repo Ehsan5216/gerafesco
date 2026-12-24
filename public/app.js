@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.18';
+var APP_VERSION = '3.3.19';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -5440,7 +5440,7 @@ async function handleGraphFormSubmit(e) {
       if (rebuildableReplacements.length > 0) {
         applyLocalAssetReplacements(rebuildableReplacements);
       }
-      // طبق درخواست کاربر، در زمان ثبت اطلاعات پیامی نمایش داده نمی‌شود
+      showReportSavedBanner();
       try {
         resetGraphForm();
       } catch (resetErr) {
@@ -5462,7 +5462,7 @@ async function handleGraphFormSubmit(e) {
     if (rebuildableReplacements.length > 0) {
       applyLocalAssetReplacements(rebuildableReplacements);
     }
-    // طبق درخواست کاربر، در زمان ثبت و ذخیره‌سازی اطلاعات روی سرور پیامی نمایش داده نمی‌شود
+    showReportSavedBanner();
 
     try {
       resetGraphForm();
@@ -5483,7 +5483,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.18 called');
+  console.log('resetGraphForm v3.3.19 called');
   
   const safeSet = (id, val) => {
     try {
@@ -8064,8 +8064,8 @@ function getReportRowData(r, idx) {
 }
 
 // تبدیل هر رکورد دمونتاژ دارای مقصد (انبارک بخش یا ASSET ID جدید) به دو سطر مجزا در گزارش‌گیری و کارتابل مدیران:
-// سطر اول: ASSET ID محل (با Rebuildable خالی‌شده AU-0000)
-// سطر دوم: ASSET ID انبارک بخش / مقصد جدید (با Rebuildable دمونتاژشده از صفحه اصلی)
+// سطر اول: ASSET ID انبارک بخش / مقصد جدید (با Rebuildable دمونتاژشده از صفحه اصلی و زمان ثبت‌شده)
+// سطر دوم: ASSET ID محل (با Rebuildable خالی‌شده AU-0000 و بدون زمان)
 function buildExpandedReportRowsForRecord(r) {
   const baseRow = getReportRowData(r, 0);
   const transfers = [];
@@ -8202,21 +8202,6 @@ function buildExpandedReportRowsForRecord(r) {
       '';
     const fieldDescList = fieldDesc ? [fieldDesc] : [];
 
-    expanded.push({
-      ...baseRow,
-      asett: fieldAsettDisplay,
-      asettEntries: fieldAsettDisplay && fieldAsettDisplay !== '---'
-        ? [{ full: fieldAsettDisplay, short: resolvedField.short || '' }]
-        : [],
-      asettDesc: fieldDesc,
-      asettDescList: fieldDescList,
-      asettWithDesc: fieldDesc ? `${fieldAsettDisplay} - ${fieldDesc}` : fieldAsettDisplay,
-      rebuildable: 'AU-0000',
-      rebuildableEntries: [{ code: 'AU-0000', desc: '' }],
-      rebuildableWithDesc: 'AU-0000',
-      transferInfo: 'دمونتاژ تجهیز',
-    });
-
     const resolvedDest = resolveFullAssetInfo(t.destCode, []);
     const destDisplay = resolvedDest.full && resolvedDest.full !== '---' ? resolvedDest.full : t.destCode;
     const destShort = resolvedDest.short || t.destCode;
@@ -8232,6 +8217,7 @@ function buildExpandedReportRowsForRecord(r) {
     if (destPrimaryDesc) destDescList.push(destPrimaryDesc);
     if (fieldDesc && fieldDesc !== destPrimaryDesc) destDescList.push(fieldDesc);
 
+    // سطر اول (دمونتاژ): مقصد / انبارک بخش با Rebuildable دمونتاژشده و زمان کامل
     expanded.push({
       ...baseRow,
       asett: destDisplay,
@@ -8242,6 +8228,30 @@ function buildExpandedReportRowsForRecord(r) {
       rebuildable: t.disassembledReb,
       rebuildableEntries: [{ code: t.disassembledReb, desc: fieldDesc || destPrimaryDesc }],
       rebuildableWithDesc: fieldDesc ? `${t.disassembledReb} - ${fieldDesc}` : t.disassembledReb,
+    });
+
+    // سطر دوم (دمونتاژ): ASSET ID تجهیز محل با AU-0000 و بدون ثبت زمان
+    const activityWithoutTime = String(baseRow.activityFull || '')
+      .replace(/\s*به زمان:\s*[^|]+?(?=\s*\||$)/g, '')
+      .trim() || 'دمونتاژ تجهیزات';
+
+    expanded.push({
+      ...baseRow,
+      asett: fieldAsettDisplay,
+      asettEntries: fieldAsettDisplay && fieldAsettDisplay !== '---'
+        ? [{ full: fieldAsettDisplay, short: resolvedField.short || '' }]
+        : [],
+      asettDesc: fieldDesc,
+      asettDescList: fieldDescList,
+      asettWithDesc: fieldDesc ? `${fieldAsettDisplay} - ${fieldDesc}` : fieldAsettDisplay,
+      rebuildable: 'AU-0000',
+      rebuildableEntries: [{ code: 'AU-0000', desc: '' }],
+      rebuildableWithDesc: 'AU-0000',
+      transferInfo: 'دمونتاژ تجهیز',
+      activityFull: activityWithoutTime,
+      durationValue: '---',
+      durationMethod: '---',
+      durationWithMethod: '---',
     });
   });
 
@@ -8489,8 +8499,9 @@ function renderReportsTable(list) {
       <td class="p-3 border-b border-slate-800 ${equipIdCellClass}">${escapeHtml(d.equipmentId)}</td>
       <td class="p-3 border-b border-slate-800 ${deviceTagCellClass}">${escapeHtml(d.deviceTag)}</td>
       <td class="p-3 text-xs whitespace-nowrap border-b border-slate-800">
-        <span class="font-mono font-bold text-cyan-300">${escapeHtml(d.durationValue)}</span>
-        <span class="text-[10px] px-1.5 py-0.5 rounded font-bold mr-1 ${durationBadgeClass}">${escapeHtml(d.durationMethod)}</span>
+        ${d.durationValue === '---' && d.durationMethod === '---'
+          ? '<span class="font-mono text-slate-500">---</span>'
+          : `<span class="font-mono font-bold text-cyan-300">${escapeHtml(d.durationValue)}</span><span class="text-[10px] px-1.5 py-0.5 rounded font-bold mr-1 ${durationBadgeClass}">${escapeHtml(d.durationMethod)}</span>`}
       </td>
       <td class="p-3 text-xs text-slate-300 min-w-[200px] max-w-[300px] align-top border-b border-slate-800" title="${escapeHtml(d.notes)}"><div class="whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(d.notes)}</div></td>
       <td class="p-3 text-xs text-slate-300 min-w-[140px] whitespace-normal border-b border-slate-800">${escapeHtml(d.colleaguesStr)}</td>
@@ -10463,6 +10474,49 @@ function showToast(message, type = 'info') {
     toast.classList.add('opacity-0', 'translate-y-2');
     setTimeout(() => toast.remove(), 350);
   }, 4500);
+}
+
+let _reportSavedBannerTimer = null;
+function hideReportSavedBanner() {
+  if (_reportSavedBannerTimer) {
+    clearTimeout(_reportSavedBannerTimer);
+    _reportSavedBannerTimer = null;
+  }
+  const overlay = document.getElementById('reportSavedBannerOverlay');
+  const box = document.getElementById('reportSavedBannerBox');
+  if (!overlay) return;
+  overlay.classList.add('opacity-0');
+  if (box) {
+    box.classList.remove('scale-100');
+    box.classList.add('scale-95');
+  }
+  setTimeout(() => {
+    overlay.classList.add('hidden');
+  }, 250);
+}
+
+function showReportSavedBanner() {
+  const overlay = document.getElementById('reportSavedBannerOverlay');
+  const box = document.getElementById('reportSavedBannerBox');
+  if (!overlay) return;
+
+  if (_reportSavedBannerTimer) {
+    clearTimeout(_reportSavedBannerTimer);
+    _reportSavedBannerTimer = null;
+  }
+
+  overlay.classList.remove('hidden');
+  requestAnimationFrame(() => {
+    overlay.classList.remove('opacity-0');
+    if (box) {
+      box.classList.remove('scale-95');
+      box.classList.add('scale-100');
+    }
+  });
+
+  _reportSavedBannerTimer = setTimeout(() => {
+    hideReportSavedBanner();
+  }, 3000);
 }
 
 function openModal(id) {
@@ -12602,6 +12656,8 @@ window.handleCloudGoogleSignOut = handleCloudGoogleSignOut;
 window.handleCloudAuthAction = handleCloudAuthAction;
 window.copyMyCloudUid = copyMyCloudUid;
 window.loginAdminWithVerifiedGoogle = loginAdminWithVerifiedGoogle;
+window.showReportSavedBanner = showReportSavedBanner;
+window.hideReportSavedBanner = hideReportSavedBanner;
 window.updateCloudAuthUI = updateCloudAuthUI;
 
 
