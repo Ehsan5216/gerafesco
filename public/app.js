@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.19';
+var APP_VERSION = '3.3.21';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -1818,6 +1818,64 @@ function isWarehouseAssetCodeClient(assetCode) {
   return units.some((u) => String(u.warehouseAssetId || '').trim().toUpperCase() === up);
 }
 
+function isNonEquipmentRebuildablePlaceholder(val) {
+  const raw = String(val || '').trim();
+  const up = raw.toUpperCase();
+  if (!raw || raw === '---' || raw === 'نامشخص' || raw === 'کسر از انبارک') return true;
+  if (up === 'AU-0000' || up === 'AU-00000' || up === 'AU-0000100' || up === 'AU-0000200') return true;
+  if (up.startsWith('WH-') || isWarehouseAssetCodeClient(raw)) return true;
+  return false;
+}
+
+function pickRealRebuildableCode(candidates) {
+  const list = Array.isArray(candidates) ? candidates : [candidates];
+  for (const cand of list) {
+    const clean = String(cand || '').trim();
+    if (!isNonEquipmentRebuildablePlaceholder(clean)) {
+      return clean;
+    }
+  }
+  return '';
+}
+
+function recoverEquipmentMainRebuildable(fieldAsettRaw, hintDesc = '') {
+  const cleanAsett = String(fieldAsettRaw || '').trim();
+  if (!cleanAsett || cleanAsett === '---') return '';
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  const targetNorm = norm(cleanAsett);
+  const hintNorm = norm(hintDesc);
+
+  const cloudSt = typeof getCloudState === 'function' ? getCloudState() : null;
+  const liveAssets = (Array.isArray(window.AppState?.assetRecords) && window.AppState.assetRecords.length > 0)
+    ? window.AppState.assetRecords
+    : (Array.isArray(cloudSt?.assets) ? cloudSt.assets : []);
+  const defAssets = Array.isArray(typeof DEFAULT_ASSET_REBUILDABLES !== 'undefined' ? DEFAULT_ASSET_REBUILDABLES : null)
+    ? DEFAULT_ASSET_REBUILDABLES
+    : [];
+
+  const searchPool = (pool) => {
+    const matches = (pool || []).filter((a) => {
+      if (!a) return false;
+      const aFull = norm(a.asset);
+      const aShort = norm(a.assetShort);
+      const reb = String(a.rebuildable || '').trim();
+      if (isNonEquipmentRebuildablePlaceholder(reb)) return false;
+      return aFull === targetNorm || (aShort && aShort === targetNorm);
+    });
+    if (matches.length === 0) return '';
+    if (matches.length === 1) return String(matches[0].rebuildable).trim();
+    if (hintNorm) {
+      const byDesc = matches.find((a) => norm(a.description) === hintNorm);
+      if (byDesc) return String(byDesc.rebuildable).trim();
+    }
+    const exactFull = matches.find((a) => norm(a.asset) === targetNorm);
+    if (exactFull) return String(exactFull.rebuildable).trim();
+    return '';
+  };
+
+  return searchPool(liveAssets) || searchPool(defAssets) || '';
+}
+
 function collectRebuildableReplacements(activities, defaultAsett, defaultRebuildable) {
   const defaultWarehouseDesc = getWarehouseDescriptionForOperator();
   const units = typeof getStoredUnits === 'function' ? getStoredUnits() : [];
@@ -2144,16 +2202,28 @@ function refreshRebuildableOptionsForActivity() {
   const realOptions = Array.from(select.options).filter((o) => (o.value || '').trim() !== '');
   if (realOptions.length === 0) return;
 
-  const isAssemblyActive = document.getElementById('activityTypeSelect')?.value === 'مونتاژ تجهیزات';
+  const actType = document.getElementById('activityTypeSelect')?.value || '';
+  const isAssemblyActive = actType === 'مونتاژ تجهیزات';
+  const isDisassemblyActive = actType === 'دمونتاژ تجهیزات';
+  const hasRealNonEmptyOption = realOptions.some((o) => !isEmptyRebuildableSlotValue(o.value));
+
   let firstEnabledOpt = null;
   realOptions.forEach((opt) => {
     const val = String(opt.value || '').trim();
     const desc = String(opt.getAttribute('data-desc') || '').trim();
     const isEmpty = isEmptyRebuildableSlotValue(val);
-    const shouldDisable = isAssemblyActive && !isEmpty;
+    const disableForAssembly = isAssemblyActive && !isEmpty;
+    const disableForDisassembly = isDisassemblyActive && isEmpty;
+    const shouldDisable = disableForAssembly || disableForDisassembly;
     opt.disabled = shouldDisable;
     const baseLabel = desc ? `${val} - ${desc}` : val;
-    opt.textContent = shouldDisable ? `${baseLabel} (پر - غیرقابل مونتاژ)` : baseLabel;
+    if (disableForAssembly) {
+      opt.textContent = `${baseLabel} (پر - غیرقابل مونتاژ)`;
+    } else if (disableForDisassembly) {
+      opt.textContent = `${baseLabel} (خالی - غیرقابل دمونتاژ)`;
+    } else {
+      opt.textContent = baseLabel;
+    }
     if (!shouldDisable && !firstEnabledOpt) {
       firstEnabledOpt = opt;
     }
@@ -2164,12 +2234,17 @@ function refreshRebuildableOptionsForActivity() {
     select.value = firstEnabledOpt ? firstEnabledOpt.value : '';
   } else if (!select.value && firstEnabledOpt) {
     select.value = firstEnabledOpt.value;
+  } else if (isDisassemblyActive && currentOpt && isEmptyRebuildableSlotValue(currentOpt.value) && firstEnabledOpt) {
+    select.value = firstEnabledOpt.value;
   }
 
   const badge = document.getElementById('rebuildableStatusBadge');
   if (isAssemblyActive && !firstEnabledOpt && badge) {
     badge.className = 'text-[10px] text-amber-300 font-bold bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
     badge.textContent = `⚠️ هیچ اسلات خالی (AU-0000) برای مونتاژ در این تجهیز یافت نشد (${realOptions.length} قطعه نمایش داده شد)`;
+  } else if (isDisassemblyActive && !hasRealNonEmptyOption && badge) {
+    badge.className = 'text-[10px] text-amber-300 font-bold bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
+    badge.textContent = `⚠️ این تجهیز در حال حاضر خالی (AU-0000) است و قطعه فعالی برای دمونتاژ ندارد`;
   }
 
   renderRebuildableDropdownList();
@@ -2358,6 +2433,11 @@ function addSelectedActivity() {
     effectiveRebuildable = asmSel.rebuildable;
     effectiveRebuildableDesc = asmSel.description || rebuildableDesc;
   } else if (val === 'دمونتاژ تجهیزات') {
+    if (isEmptyRebuildableSlotValue(rebuildableVal)) {
+      showToast('⚠️ در فعالیت دمونتاژ تجهیزات، اسلات خالی (AU-0000) قابل دمونتاژ نیست. لطفاً Rebuildable اصلی تجهیز را انتخاب فرمایید.', 'error');
+      return;
+    }
+
     const newAssetVal = (document.getElementById('newRebuildableInput')?.value || '').trim();
     if (rebuildableDesc) {
       conditionalFields.oldRebuildableDesc = rebuildableDesc;
@@ -2369,6 +2449,7 @@ function addSelectedActivity() {
     const asettInputVal = (document.getElementById('asettInput')?.value || '').trim();
     const resolvedFieldAsset = assetFromOpt || asettInputVal;
 
+    conditionalFields.actionType = 'دمونتاژ تجهیزات';
     conditionalFields.rebuildable = rebuildableVal;
     conditionalFields.oldRebuildable = rebuildableVal;
     if (assetRecordId) conditionalFields.assetRecordId = assetRecordId;
@@ -4358,9 +4439,15 @@ async function handleRebuildableQrCodeDetected(cleanCode) {
 
   // ۲. در صورت تطبیق در گزینه‌های فعلی، سریعاً انتخاب و جزئیات به‌روزرسانی شود
   if (matchedOption && select) {
-    const isAssemblyActive = document.getElementById('activityTypeSelect')?.value === 'مونتاژ تجهیزات';
+    const actTypeQr = document.getElementById('activityTypeSelect')?.value || '';
+    const isAssemblyActive = actTypeQr === 'مونتاژ تجهیزات';
+    const isDisassemblyActive = actTypeQr === 'دمونتاژ تجهیزات';
     if (isAssemblyActive && (matchedOption.disabled || !isEmptyRebuildableSlotValue(matchedOption.value))) {
       showToast('⚠️ در فعالیت مونتاژ، برای تجهیز محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.', 'warning');
+      return;
+    }
+    if (isDisassemblyActive && (matchedOption.disabled || isEmptyRebuildableSlotValue(matchedOption.value))) {
+      showToast('⚠️ در فعالیت دمونتاژ، اسلات خالی (AU-0000) قابل انتخاب نیست. لطفاً Rebuildable اصلی تجهیز را انتخاب فرمایید.', 'warning');
       return;
     }
     select.value = matchedOption.value;
@@ -4937,9 +5024,13 @@ async function syncRebuildablesForAsett(asettVal) {
         }
       });
 
-      const isAssemblyActive = document.getElementById('activityTypeSelect')?.value === 'مونتاژ تجهیزات';
+      const actTypeSync = document.getElementById('activityTypeSelect')?.value || '';
+      const isAssemblyActive = actTypeSync === 'مونتاژ تجهیزات';
+      const isDisassemblyActive = actTypeSync === 'دمونتاژ تجهیزات';
+      const hasRealNonEmptyOption = uniqueRebuildables.some((m) => !isEmptyRebuildableSlotValue((m.rebuildable || '').trim()));
       let optionsHtml = '';
       let firstEnabledVal = '';
+      let firstRealVal = '';
       uniqueRebuildables.forEach((m, idx) => {
         const desc = (m.description || '').trim();
         const unitLabel = [m.supervision, m.unit].filter(Boolean).join(' - ');
@@ -4948,15 +5039,21 @@ async function syncRebuildablesForAsett(asettVal) {
         const assetVal = String(m.asset || matchedRecords[0]?.asset || asett).trim();
         const assetShortVal = getAssetDisplayShort(m) || assetVal;
         const isAu0000 = isEmptyRebuildableSlotValue(idVal);
-        const isDisabled = isAssemblyActive && !isAu0000;
+        const disableForAsm = isAssemblyActive && !isAu0000;
+        const disableForDis = isDisassemblyActive && isAu0000;
+        const isDisabled = disableForAsm || disableForDis;
         if (!isDisabled && !firstEnabledVal) firstEnabledVal = idVal;
+        if (!isAu0000 && !firstRealVal) firstRealVal = idVal;
         const label = desc ? `${idVal} - ${desc}` : idVal;
-        optionsHtml += `<option value="${escapeHtml(idVal)}" ${isDisabled ? 'disabled' : ''} data-id="${escapeHtml(recId)}" data-asset="${escapeHtml(assetVal)}" data-asset-short="${escapeHtml(assetShortVal)}" data-desc="${escapeHtml(desc)}" data-unit="${escapeHtml(unitLabel)}" data-idx="${idx}">${escapeHtml(label)}${isDisabled ? ' (پر - غیرقابل مونتاژ)' : ''}</option>`;
+        const suffixNote = disableForAsm ? ' (پر - غیرقابل مونتاژ)' : (disableForDis ? ' (خالی - غیرقابل دمونتاژ)' : '');
+        optionsHtml += `<option value="${escapeHtml(idVal)}" ${isDisabled ? 'disabled' : ''} data-id="${escapeHtml(recId)}" data-asset="${escapeHtml(assetVal)}" data-asset-short="${escapeHtml(assetShortVal)}" data-desc="${escapeHtml(desc)}" data-unit="${escapeHtml(unitLabel)}" data-idx="${idx}">${escapeHtml(label)}${suffixNote}</option>`;
       });
       select.innerHTML = optionsHtml;
 
-      if (isAssemblyActive) {
+      if (isAssemblyActive || isDisassemblyActive) {
         select.value = firstEnabledVal || '';
+      } else if (firstRealVal) {
+        select.value = firstRealVal;
       } else {
         select.selectedIndex = 0;
       }
@@ -4971,6 +5068,9 @@ async function syncRebuildablesForAsett(asettVal) {
         if (isAssemblyActive && !firstEnabledVal) {
           badge.className = 'text-[10px] text-amber-300 font-bold bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
           badge.textContent = `⚠️ هیچ اسلات خالی (AU-0000) برای مونتاژ یافت نشد (${uniqueRebuildables.length} قطعه)`;
+        } else if (isDisassemblyActive && !hasRealNonEmptyOption) {
+          badge.className = 'text-[10px] text-amber-300 font-bold bg-amber-500/15 px-2.5 py-1 rounded-lg border border-amber-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
+          badge.textContent = `⚠️ این تجهیز خالی (AU-0000) است و قطعه فعالی برای دمونتاژ ندارد`;
         } else {
           badge.className = 'text-[10px] text-emerald-300 font-bold bg-emerald-500/15 px-2.5 py-1 rounded-lg border border-emerald-500/30 leading-normal break-words whitespace-normal text-right self-start sm:self-auto max-w-full shadow-sm';
           badge.textContent = `✓ ${uniqueRebuildables.length} قطعه اختصاصی (${matchedAssetDisplay})`;
@@ -5072,14 +5172,19 @@ function renderRebuildableDropdownList() {
   }
 
   const currentVal = (select.value || '').trim();
-  const isAssemblyActive = document.getElementById('activityTypeSelect')?.value === 'مونتاژ تجهیزات';
+  const actTypeDd = document.getElementById('activityTypeSelect')?.value || '';
+  const isAssemblyActive = actTypeDd === 'مونتاژ تجهیزات';
+  const isDisassemblyActive = actTypeDd === 'دمونتاژ تجهیزات';
   let html = '';
   realOptions.forEach(opt => {
     const val = (opt.value || '').trim();
     const desc = (opt.getAttribute('data-desc') || '').trim();
-    const isOptDisabled = Boolean(opt.disabled) || (isAssemblyActive && !isEmptyRebuildableSlotValue(val));
-    const isSelected = !isOptDisabled && val === currentVal;
     const isAuEmpty = isEmptyRebuildableSlotValue(val);
+    const disableForAsm = isAssemblyActive && !isAuEmpty;
+    const disableForDis = isDisassemblyActive && isAuEmpty;
+    const isOptDisabled = Boolean(opt.disabled) || disableForAsm || disableForDis;
+    const isSelected = !isOptDisabled && val === currentVal;
+    const disabledBadgeText = disableForDis ? 'خالی - غیرقابل دمونتاژ' : 'پر - غیرقابل مونتاژ';
     html += `
       <button type="button"
         data-val="${escapeHtml(val)}"
@@ -5090,7 +5195,7 @@ function renderRebuildableDropdownList() {
         <div class="flex items-center justify-between gap-2 w-full">
           <span class="rebuildable-opt-id font-mono font-extrabold text-xs sm:text-sm ${isOptDisabled ? 'text-slate-400 line-through' : (isAssemblyActive && isAuEmpty ? 'text-emerald-300' : 'text-cyan-300')} break-all">${escapeHtml(val)}</span>
           ${isOptDisabled
-            ? '<span class="text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.5 rounded-md shrink-0">پر - غیرقابل انتخاب</span>'
+            ? `<span class="text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.5 rounded-md shrink-0">${disabledBadgeText}</span>`
             : (isAssemblyActive && isAuEmpty
                 ? `<span class="text-[10px] font-bold text-emerald-300 shrink-0">${isSelected ? '✓ انتخاب‌شده (خالی)' : 'قابل انتخاب (خالی)'}</span>`
                 : `<span class="rebuildable-opt-check text-[10px] font-bold text-emerald-400 shrink-0 ${isSelected ? '' : 'hidden'}">✓ انتخاب‌شده</span>`)}
@@ -5106,7 +5211,11 @@ function renderRebuildableDropdownList() {
       const btn = e.target.closest('.rebuildable-option-item');
       if (!btn) return;
       if (btn.disabled || btn.getAttribute('data-disabled') === 'true') {
-        showToast('⚠️ در فعالیت مونتاژ، برای تجهیز محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.', 'warning');
+        const curAct = document.getElementById('activityTypeSelect')?.value || '';
+        const msg = curAct === 'دمونتاژ تجهیزات'
+          ? '⚠️ در فعالیت دمونتاژ، اسلات خالی (AU-0000) قابل انتخاب نیست. لطفاً Rebuildable اصلی تجهیز را انتخاب فرمایید.'
+          : '⚠️ در فعالیت مونتاژ، برای تجهیز محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.';
+        showToast(msg, 'warning');
         return;
       }
       const val = btn.getAttribute('data-val') || '';
@@ -5154,10 +5263,16 @@ function toggleRebuildableDropdown(forceOpen) {
 function selectRebuildableOption(val) {
   const select = document.getElementById('rebuildableSelect');
   if (!select) return;
-  const isAssemblyActive = document.getElementById('activityTypeSelect')?.value === 'مونتاژ تجهیزات';
-  const isAu0000 = ['AU-0000', 'AU-00000', ''].includes(String(val || '').trim().toUpperCase());
+  const actTypeSel = document.getElementById('activityTypeSelect')?.value || '';
+  const isAssemblyActive = actTypeSel === 'مونتاژ تجهیزات';
+  const isDisassemblyActive = actTypeSel === 'دمونتاژ تجهیزات';
+  const isAu0000 = isEmptyRebuildableSlotValue(val);
   if (isAssemblyActive && !isAu0000) {
     showToast('⚠️ در فعالیت مونتاژ، برای تجهیز محل فقط اسلات‌های خالی (AU-0000) قابل انتخاب هستند.', 'warning');
+    return;
+  }
+  if (isDisassemblyActive && isAu0000) {
+    showToast('⚠️ در فعالیت دمونتاژ، اسلات خالی (AU-0000) قابل انتخاب نیست. لطفاً Rebuildable اصلی تجهیز را انتخاب فرمایید.', 'warning');
     return;
   }
   select.value = val;
@@ -5276,6 +5391,7 @@ function resetRebuildableSelect() {
 // ==========================================
 async function handleGraphFormSubmit(e) {
   e.preventDefault();
+  unlockStampAudioContext();
 
   if (!window.AppState.operator || !window.AppState.operator.personnelId) {
     showToast('لطفاً ابتدا مشخصات شخص (مجری) را ثبت نمایید', 'error');
@@ -5429,7 +5545,9 @@ async function handleGraphFormSubmit(e) {
     durationTotalSeconds: durationTotalSeconds,
     durationFormatted: durationFormatted,
     durationDigital: durationDigital,
-    durationMethod: (window.StopwatchState && window.StopwatchState.elapsedTime > 0) ? 'اتوماتیک (کرنومتر)' : (durationTotalSeconds > 0 ? 'دستی' : 'نامشخص'),
+    durationMethod: ((window.StopwatchState && window.StopwatchState.elapsedTime > 0) || actsWithTime.some((a) => String(a.durationMethod || '').includes('کرنومتر')))
+      ? 'اتوماتیک (کرنومتر)'
+      : (durationTotalSeconds > 0 ? 'دستی' : 'نامشخص'),
     syncStatus: isOnline ? 'synced' : 'pending',
     syncedAt: isOnline ? now.toISOString() : ''
   };
@@ -5483,7 +5601,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.19 called');
+  console.log('resetGraphForm v3.3.21 called');
   
   const safeSet = (id, val) => {
     try {
@@ -7782,7 +7900,11 @@ function getReportRowData(r, idx) {
     const isAssemblyOnly = typeStr.includes('مونتاژ') && !isDisassembly;
 
     const lookupAsett = actAsett || c.asset || rawAsett;
-    const rebCode = c.rebuildable || c.oldRebuildable || actFallbackReb || '';
+    const rebCode = pickRealRebuildableCode([c.oldRebuildable, c.rebuildable, actFallbackReb, r.rebuildable])
+      || c.rebuildable
+      || c.oldRebuildable
+      || actFallbackReb
+      || '';
     const rawNewAsset = String(c.newAssetId || '').trim();
     const rawWhAsset = String(c.warehouseAssetId || '').trim();
     const legacyNewReb = String(c.newRebuildable || '').trim();
@@ -7801,7 +7923,9 @@ function getReportRowData(r, idx) {
     }
 
     const isBareDisassembly = isDisassembly && !c.transferredToWarehouse && !rawWhAsset && (!targetAsset || targetAsset.toUpperCase() === 'AU-0000');
-    const displayReb = isBareDisassembly ? 'AU-0000' : rebCode;
+    const displayReb = isBareDisassembly
+      ? 'AU-0000'
+      : (pickRealRebuildableCode([rebCode]) || recoverEquipmentMainRebuildable(lookupAsett, actFallbackDesc || c.oldRebuildableDesc || c.rebuildableDesc) || rebCode);
     if (displayReb) {
       const rebDesc = displayReb.toUpperCase() === 'AU-0000'
         ? (actFallbackDesc || c.oldRebuildableDesc || c.rebuildableDesc || r.rebuildableDesc || findAssetDescriptionByAsett(primaryAsett))
@@ -7968,17 +8092,41 @@ function getReportRowData(r, idx) {
   const equipmentId = equipmentIdValues.length > 0 ? equipmentIdValues.join(' | ') : '---';
   const deviceTag = deviceTagValues.length > 0 ? deviceTagValues.join(' | ') : '---';
 
+  const actTimedList = Array.isArray(r.activities)
+    ? r.activities.filter((a) => a && (a.durationFormatted || a.durationDigital || (Number(a.durationTotalSeconds) || 0) > 0))
+    : [];
+  let sumActSec = 0;
+  actTimedList.forEach((a) => {
+    sumActSec += (Number(a.durationTotalSeconds) || 0);
+  });
+
   let durationMethod = r.durationMethod;
-  if (!durationMethod) {
-    if ((r.durationSeconds && r.durationSeconds > 0) || r.durationSource === 'stopwatch') {
+  if (!durationMethod || durationMethod === 'نامشخص') {
+    if ((r.durationSeconds && r.durationSeconds > 0) || r.durationSource === 'stopwatch' || actTimedList.some((a) => String(a.durationMethod || '').includes('کرنومتر'))) {
       durationMethod = 'اتوماتیک (کرنومتر)';
-    } else if (r.durationTotalSeconds > 0 || r.durationHours > 0 || r.durationMinutes > 0) {
+    } else if (r.durationTotalSeconds > 0 || r.durationHours > 0 || r.durationMinutes > 0 || actTimedList.length > 0 || sumActSec > 0) {
       durationMethod = 'دستی';
     } else {
       durationMethod = 'نامشخص';
     }
   }
-  const durationValue = r.durationFormatted || (r.durationDigital ? r.durationDigital : (r.durationTotalSeconds ? `${r.durationTotalSeconds} ثانیه` : '---'));
+  let durationValue = r.durationFormatted || (r.durationDigital ? r.durationDigital : (r.durationTotalSeconds ? `${r.durationTotalSeconds} ثانیه` : ''));
+  if (!durationValue && actTimedList.length > 0) {
+    if (actTimedList.length === 1) {
+      const a0 = actTimedList[0];
+      durationValue = a0.durationFormatted || a0.durationDigital || (a0.durationTotalSeconds ? `${a0.durationTotalSeconds} ثانیه` : '');
+    } else if (sumActSec > 0) {
+      const h = Math.floor(sumActSec / 3600);
+      const m = Math.floor((sumActSec % 3600) / 60);
+      const s = sumActSec % 60;
+      const p = [];
+      if (h > 0) p.push(`${h} ساعت`);
+      if (m > 0) p.push(`${m} دقیقه`);
+      if (s > 0 && h === 0) p.push(`${s} ثانیه`);
+      durationValue = p.join(' و ') || `${sumActSec} ثانیه`;
+    }
+  }
+  if (!durationValue) durationValue = '---';
   const durationWithMethod = durationValue !== '---' ? `${durationValue} (${durationMethod})` : '---';
 
   const notes = r.reportNotes || '---';
@@ -8064,14 +8212,18 @@ function getReportRowData(r, idx) {
 }
 
 // تبدیل هر رکورد دمونتاژ دارای مقصد (انبارک بخش یا ASSET ID جدید) به دو سطر مجزا در گزارش‌گیری و کارتابل مدیران:
-// سطر اول: ASSET ID انبارک بخش / مقصد جدید (با Rebuildable دمونتاژشده از صفحه اصلی و زمان ثبت‌شده)
+// سطر اول: ASSET ID انبارک بخش / مقصد جدید (با Rebuildable اصلی تجهیز و زمان ثبت‌شده کامل)
 // سطر دوم: ASSET ID محل (با Rebuildable خالی‌شده AU-0000 و بدون زمان)
 function buildExpandedReportRowsForRecord(r) {
   const baseRow = getReportRowData(r, 0);
   const transfers = [];
   const seenTransfers = new Set();
 
-  const tryPushTransfer = (actType, c, fallbackAsett, fallbackReb, fallbackDesc) => {
+  const replRebPool = Array.isArray(r.rebuildableReplacements)
+    ? r.rebuildableReplacements.flatMap((rep) => rep ? [rep.oldRebuildable, rep.rebuildable] : [])
+    : [];
+
+  const tryPushTransfer = (actType, c, fallbackAsett, fallbackReb, fallbackDesc, actObj) => {
     if (!c || typeof c !== 'object') return;
     const rawNewAsset = String(c.newAssetId || '').trim();
     const rawNewReb = String(c.newRebuildable || '').trim();
@@ -8081,7 +8233,8 @@ function buildExpandedReportRowsForRecord(r) {
 
     if (isAssembly && rawWh) {
       const targetAsett = String(fallbackAsett || c.asset || r.asett || '').trim();
-      const assembledReb = String(c.rebuildable || c.oldRebuildable || fallbackReb || r.rebuildable || '').trim();
+      const assembledReb = pickRealRebuildableCode([c.rebuildable, c.oldRebuildable, fallbackReb, r.rebuildable])
+        || String(c.rebuildable || c.oldRebuildable || fallbackReb || r.rebuildable || '').trim();
       if (targetAsett && rawWh && assembledReb) {
         const dedupKey = `asm|${targetAsett.toLowerCase()}|${assembledReb.toLowerCase()}|${rawWh.toLowerCase()}`;
         if (!seenTransfers.has(dedupKey)) {
@@ -8112,8 +8265,13 @@ function buildExpandedReportRowsForRecord(r) {
     if (!isTransfer) return;
 
     const destCode = candidateDest;
-    const disassembledReb = String(c.rebuildable || c.oldRebuildable || fallbackReb || r.rebuildable || '').trim();
     const fieldAsettRaw = String(fallbackAsett || c.asset || r.asett || '').trim();
+    const descHint = String(fallbackDesc || c.oldRebuildableDesc || c.rebuildableDesc || r.rebuildableDesc || '').trim();
+    const disassembledReb =
+      pickRealRebuildableCode([c.oldRebuildable, c.rebuildable, fallbackReb, r.rebuildable, ...replRebPool]) ||
+      recoverEquipmentMainRebuildable(fieldAsettRaw, descHint) ||
+      String(c.rebuildable || c.oldRebuildable || fallbackReb || r.rebuildable || '').trim();
+
     if (!destCode || destUp === 'AU-0000' || !disassembledReb) return;
     if (fieldAsettRaw && destCode.toLowerCase() === fieldAsettRaw.toLowerCase()) return;
 
@@ -8124,27 +8282,30 @@ function buildExpandedReportRowsForRecord(r) {
     transfers.push({
       isAssembly: false,
       fieldAsettRaw,
-      fieldDescHint: String(fallbackDesc || c.oldRebuildableDesc || c.rebuildableDesc || r.rebuildableDesc || '').trim(),
+      fieldDescHint: descHint,
       disassembledReb,
       destCode,
       isWarehouseDest: isWhDest || Boolean(c.transferredToWarehouse) || Boolean(rawWh),
+      transferLabel: String(c.transferLabel || 'انتقال به انبارک بخش').trim(),
       whUnitHint: String(c.warehouseUnit || baseRow.unit || '').trim(),
       whDescHint: String(c.warehouseDescription || '').trim(),
+      actType: String(actType || r.activityType || 'دمونتاژ تجهیزات').trim(),
+      actObj: actObj || null,
     });
   };
 
   if (Array.isArray(r.activities) && r.activities.length > 0) {
     r.activities.forEach((act) => {
       if (!act) return;
-      tryPushTransfer(act.type, act.conditionalFields, act.asett, act.rebuildable, act.rebuildableDesc);
+      tryPushTransfer(act.type, act.conditionalFields, act.asett, act.rebuildable, act.rebuildableDesc, act);
     });
   } else {
-    tryPushTransfer(r.activityType, r.conditionalFields, r.asett, r.rebuildable, r.rebuildableDesc);
+    tryPushTransfer(r.activityType, r.conditionalFields, r.asett, r.rebuildable, r.rebuildableDesc, null);
   }
 
   if (transfers.length === 0 && Array.isArray(r.rebuildableReplacements)) {
     r.rebuildableReplacements.forEach((rep) => {
-      tryPushTransfer(rep?.actionType || r.activityType, rep, rep?.asset, rep?.rebuildable || rep?.oldRebuildable, rep?.oldDescription);
+      tryPushTransfer(rep?.actionType || r.activityType, rep, rep?.asset, rep?.rebuildable || rep?.oldRebuildable, rep?.oldDescription, null);
     });
   }
 
@@ -8217,7 +8378,44 @@ function buildExpandedReportRowsForRecord(r) {
     if (destPrimaryDesc) destDescList.push(destPrimaryDesc);
     if (fieldDesc && fieldDesc !== destPrimaryDesc) destDescList.push(fieldDesc);
 
-    // سطر اول (دمونتاژ): مقصد / انبارک بخش با Rebuildable دمونتاژشده و زمان کامل
+    let row1TransferInfo = baseRow.transferInfo;
+    if (t.isWarehouseDest) {
+      const trLabel = t.transferLabel || 'انتقال به انبارک بخش';
+      if (t.destCode && destPrimaryDesc) row1TransferInfo = `${trLabel} - ${t.destCode} (${destPrimaryDesc})`;
+      else if (destPrimaryDesc && destPrimaryDesc !== trLabel) row1TransferInfo = `${trLabel} (${destPrimaryDesc})`;
+      else if (t.destCode) row1TransferInfo = `${trLabel} (${t.destCode})`;
+      else row1TransferInfo = trLabel;
+    } else if (!row1TransferInfo || row1TransferInfo === '---') {
+      row1TransferInfo = `انتقال به ${destDisplay}`;
+    }
+
+    // استخراج قطعی زمان برای سطر دمونتاژ تجهیز (از فعالیت یا کل رکورد)
+    const aObj = t.actObj;
+    const aDurVal = aObj
+      ? (aObj.durationFormatted || aObj.durationDigital || (aObj.durationTotalSeconds ? `${aObj.durationTotalSeconds} ثانیه` : ''))
+      : '';
+    const disassemblyDurationValue = (baseRow.durationValue && baseRow.durationValue !== '---')
+      ? baseRow.durationValue
+      : (aDurVal || '---');
+    const disassemblyDurationMethod = (disassemblyDurationValue !== '---')
+      ? ((baseRow.durationMethod && baseRow.durationMethod !== '---' && baseRow.durationMethod !== 'نامشخص')
+          ? baseRow.durationMethod
+          : (aObj && aObj.durationMethod ? (String(aObj.durationMethod).includes('کرنومتر') ? 'اتوماتیک (کرنومتر)' : aObj.durationMethod) : 'دستی'))
+      : '---';
+    const disassemblyDurationWithMethod = disassemblyDurationValue !== '---'
+      ? `${disassemblyDurationValue} (${disassemblyDurationMethod})`
+      : '---';
+
+    const activityWithoutTime = String(baseRow.activityFull || '')
+      .replace(/\s*به زمان:\s*[^|]+?(?=\s*\||$)/g, '')
+      .trim() || (t.actType || 'دمونتاژ تجهیزات');
+
+    let disassemblyActivityFull = String(baseRow.activityFull || '').trim() || (t.actType || 'دمونتاژ تجهیزات');
+    if (disassemblyDurationValue !== '---' && !disassemblyActivityFull.includes('به زمان:')) {
+      disassemblyActivityFull = `${disassemblyActivityFull} به زمان: ${disassemblyDurationValue} (${disassemblyDurationMethod})`;
+    }
+
+    // سطر اول: انتقال به انبارک بخش / مقصد با Rebuildable اصلی تجهیز و بدون زمان
     expanded.push({
       ...baseRow,
       asett: destDisplay,
@@ -8228,13 +8426,14 @@ function buildExpandedReportRowsForRecord(r) {
       rebuildable: t.disassembledReb,
       rebuildableEntries: [{ code: t.disassembledReb, desc: fieldDesc || destPrimaryDesc }],
       rebuildableWithDesc: fieldDesc ? `${t.disassembledReb} - ${fieldDesc}` : t.disassembledReb,
+      transferInfo: row1TransferInfo,
+      activityFull: activityWithoutTime,
+      durationValue: '---',
+      durationMethod: '---',
+      durationWithMethod: '---',
     });
 
-    // سطر دوم (دمونتاژ): ASSET ID تجهیز محل با AU-0000 و بدون ثبت زمان
-    const activityWithoutTime = String(baseRow.activityFull || '')
-      .replace(/\s*به زمان:\s*[^|]+?(?=\s*\||$)/g, '')
-      .trim() || 'دمونتاژ تجهیزات';
-
+    // سطر دوم: دمونتاژ تجهیز (ASSET ID محل با AU-0000 و مدت زمان ثبت‌شده کامل)
     expanded.push({
       ...baseRow,
       asett: fieldAsettDisplay,
@@ -8248,10 +8447,10 @@ function buildExpandedReportRowsForRecord(r) {
       rebuildableEntries: [{ code: 'AU-0000', desc: '' }],
       rebuildableWithDesc: 'AU-0000',
       transferInfo: 'دمونتاژ تجهیز',
-      activityFull: activityWithoutTime,
-      durationValue: '---',
-      durationMethod: '---',
-      durationWithMethod: '---',
+      activityFull: disassemblyActivityFull,
+      durationValue: disassemblyDurationValue,
+      durationMethod: disassemblyDurationMethod,
+      durationWithMethod: disassemblyDurationWithMethod,
     });
   });
 
@@ -10476,27 +10675,127 @@ function showToast(message, type = 'info') {
   }, 4500);
 }
 
+let _stampAudioCtx = null;
+function getStampAudioContext() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!_stampAudioCtx) {
+      _stampAudioCtx = new AudioCtx();
+    }
+    return _stampAudioCtx;
+  } catch (e) {
+    return null;
+  }
+}
+
+function unlockStampAudioContext() {
+  const ctx = getStampAudioContext();
+  if (!ctx) return;
+  try {
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const silentBuf = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = silentBuf;
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch (e) {}
+}
+
+function playStampImpactSound() {
+  const ctx = getStampAudioContext();
+  if (!ctx) return;
+  try {
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const now = ctx.currentTime;
+
+    // ۱. صدای ضربه سنگین مهر روی میز (Low Thump)
+    const thumpOsc = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thumpOsc.type = 'triangle';
+    thumpOsc.frequency.setValueAtTime(160, now);
+    thumpOsc.frequency.exponentialRampToValueAtTime(38, now + 0.13);
+    thumpGain.gain.setValueAtTime(0.001, now);
+    thumpGain.gain.linearRampToValueAtTime(0.65, now + 0.005);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    thumpOsc.connect(thumpGain);
+    thumpGain.connect(ctx.destination);
+    thumpOsc.start(now);
+    thumpOsc.stop(now + 0.17);
+
+    // ۲. تقه چوب/پلاستیک بدنه مهر (Sharp Wood Knock)
+    const knockOsc = ctx.createOscillator();
+    const knockGain = ctx.createGain();
+    knockOsc.type = 'sine';
+    knockOsc.frequency.setValueAtTime(440, now);
+    knockOsc.frequency.exponentialRampToValueAtTime(115, now + 0.045);
+    knockGain.gain.setValueAtTime(0.32, now);
+    knockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    knockOsc.connect(knockGain);
+    knockGain.connect(ctx.destination);
+    knockOsc.start(now);
+    knockOsc.stop(now + 0.06);
+
+    // ۳. ضربه لاستیک جوهر روی کاغذ (Crisp Paper Slap)
+    const bufferSize = Math.floor(ctx.sampleRate * 0.085);
+    const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.018));
+    }
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(950, now);
+    filter.Q.setValueAtTime(1.25, now);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.55, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    noiseSrc.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noiseSrc.start(now);
+  } catch (e) {}
+}
+
 let _reportSavedBannerTimer = null;
 let _reportSavedBannerHideTimer = null;
+let _stampImpactTimer = null;
+let _stampRevealTimer = null;
+
+function clearReportSavedTimers() {
+  if (_reportSavedBannerTimer) { clearTimeout(_reportSavedBannerTimer); _reportSavedBannerTimer = null; }
+  if (_reportSavedBannerHideTimer) { clearTimeout(_reportSavedBannerHideTimer); _reportSavedBannerHideTimer = null; }
+  if (_stampImpactTimer) { clearTimeout(_stampImpactTimer); _stampImpactTimer = null; }
+  if (_stampRevealTimer) { clearTimeout(_stampRevealTimer); _stampRevealTimer = null; }
+}
+
 function hideReportSavedBanner() {
-  if (_reportSavedBannerTimer) {
-    clearTimeout(_reportSavedBannerTimer);
-    _reportSavedBannerTimer = null;
-  }
-  if (_reportSavedBannerHideTimer) {
-    clearTimeout(_reportSavedBannerHideTimer);
-    _reportSavedBannerHideTimer = null;
-  }
+  clearReportSavedTimers();
   const overlay = document.getElementById('reportSavedBannerOverlay');
   const box = document.getElementById('reportSavedBannerBox');
+  const hand = document.getElementById('reportStampHandWrap');
+  const ripple = document.getElementById('stampImpactRipple');
+  const content = document.getElementById('reportSavedStampContent');
   if (!overlay) return;
   overlay.classList.add('opacity-0');
+  if (hand) hand.classList.remove('stamp-hand-active');
+  if (ripple) ripple.classList.remove('stamp-ripple-burst');
   if (box) {
-    box.classList.remove('scale-100');
+    box.classList.remove('scale-100', 'stamp-box-shake');
     box.classList.add('scale-95');
   }
   _reportSavedBannerHideTimer = setTimeout(() => {
     overlay.classList.add('hidden');
+    if (content) {
+      content.classList.remove('opacity-100', 'scale-100');
+      content.classList.add('opacity-0', 'scale-125');
+    }
     _reportSavedBannerHideTimer = null;
   }, 250);
 }
@@ -10504,29 +10803,68 @@ function hideReportSavedBanner() {
 function showReportSavedBanner() {
   const overlay = document.getElementById('reportSavedBannerOverlay');
   const box = document.getElementById('reportSavedBannerBox');
+  const hand = document.getElementById('reportStampHandWrap');
+  const ripple = document.getElementById('stampImpactRipple');
+  const content = document.getElementById('reportSavedStampContent');
   if (!overlay) return;
 
-  if (_reportSavedBannerTimer) {
-    clearTimeout(_reportSavedBannerTimer);
-    _reportSavedBannerTimer = null;
+  clearReportSavedTimers();
+
+  if (hand) hand.classList.remove('stamp-hand-active');
+  if (ripple) ripple.classList.remove('stamp-ripple-burst');
+  if (box) {
+    box.classList.remove('stamp-box-shake', 'scale-100');
+    box.classList.add('scale-95');
   }
-  if (_reportSavedBannerHideTimer) {
-    clearTimeout(_reportSavedBannerHideTimer);
-    _reportSavedBannerHideTimer = null;
+  if (content) {
+    content.classList.remove('opacity-100', 'scale-100');
+    content.classList.add('opacity-0', 'scale-125');
   }
 
   overlay.classList.remove('hidden');
+  void overlay.offsetWidth;
+
   requestAnimationFrame(() => {
     overlay.classList.remove('opacity-0');
     if (box) {
       box.classList.remove('scale-95');
       box.classList.add('scale-100');
     }
+    if (hand) {
+      void hand.offsetWidth;
+      hand.classList.add('stamp-hand-active');
+    }
   });
+
+  // لحظه کوبیده شدن مهر روی کادر (همراه با صدا، لرزش صفحه/کادر و ویبره گوشی)
+  _stampImpactTimer = setTimeout(() => {
+    playStampImpactSound();
+    if (navigator.vibrate) {
+      try { navigator.vibrate([55, 25, 30]); } catch (e) {}
+    }
+    if (box) {
+      void box.offsetWidth;
+      box.classList.add('stamp-box-shake');
+    }
+    if (ripple) {
+      void ripple.offsetWidth;
+      ripple.classList.add('stamp-ripple-burst');
+    }
+    _stampImpactTimer = null;
+  }, 270);
+
+  // لحظه کنار رفتن دست و مهر و آشکار شدن عبارت «گزارش ثبت شد» به ترتیب قبل
+  _stampRevealTimer = setTimeout(() => {
+    if (content) {
+      content.classList.remove('opacity-0', 'scale-125');
+      content.classList.add('opacity-100', 'scale-100');
+    }
+    _stampRevealTimer = null;
+  }, 470);
 
   _reportSavedBannerTimer = setTimeout(() => {
     hideReportSavedBanner();
-  }, 3000);
+  }, 3600);
 }
 
 function openModal(id) {

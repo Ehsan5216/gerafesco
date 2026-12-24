@@ -1162,6 +1162,85 @@
       overflow-wrap: break-word !important;
       white-space: normal !important;
     }
+
+    /* =========================================================================
+       انیمیشن دست و مهر کوبیده شدن تایید ثبت گزارش (همراه با لرزش و صدا)
+       ========================================================================= */
+    @keyframes stampHandSlamAndRetract {
+      0% {
+        opacity: 0;
+        transform: translate3d(80px, -155px, 0) rotate(16deg) scale(1.12);
+      }
+      13% {
+        opacity: 1;
+        transform: translate3d(18px, -60px, 0) rotate(7deg) scale(1.06);
+      }
+      25% {
+        opacity: 1;
+        transform: translate3d(0px, 34px, 0) rotate(-3deg) scale(0.95);
+      }
+      45% {
+        opacity: 1;
+        transform: translate3d(0px, 32px, 0) rotate(-2deg) scale(0.97);
+      }
+      76% {
+        opacity: 0.35;
+        transform: translate3d(145px, -110px, 0) rotate(18deg) scale(0.91);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(205px, -170px, 0) rotate(22deg) scale(0.85);
+      }
+    }
+    .stamp-hand-wrap {
+      opacity: 0;
+      will-change: transform, opacity;
+      transform-origin: center bottom;
+    }
+    .stamp-hand-active {
+      animation: stampHandSlamAndRetract 1.12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes stampBoxShake {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      15% { transform: translate3d(-7px, 5px, 0) rotate(-1.5deg) scale(0.965); }
+      32% { transform: translate3d(6px, -4px, 0) rotate(1.2deg) scale(1.015); }
+      50% { transform: translate3d(-4px, 3px, 0) rotate(-0.8deg) scale(0.99); }
+      68% { transform: translate3d(3px, -2px, 0) rotate(0.5deg) scale(1.005); }
+      84% { transform: translate3d(-1px, 1px, 0) rotate(-0.2deg) scale(1); }
+      100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+    }
+    .stamp-box-shake {
+      animation: stampBoxShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+      will-change: transform;
+    }
+
+    @keyframes stampRippleBurst {
+      0% {
+        opacity: 0.9;
+        transform: translate3d(-50%, -50%, 0) scale(0.3);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(-50%, -50%, 0) scale(2.85);
+      }
+    }
+    .stamp-ripple-burst {
+      animation: stampRippleBurst 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      will-change: transform, opacity;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stamp-hand-active,
+      .stamp-box-shake,
+      .stamp-ripple-burst {
+        animation: none !important;
+      }
+      #reportSavedStampContent {
+        opacity: 1 !important;
+        transform: scale(1) !important;
+      }
+    }
   </style>
 </head>
 
@@ -1258,7 +1337,7 @@
             </h1>
             <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer shadow-sm whitespace-nowrap shrink-0" title="نسخه پروژه - کلیک برای بررسی بروزرسانی آنلاین">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-              <span id="appHeaderVersionBadge">v3.3.19</span>
+              <span id="appHeaderVersionBadge">v3.3.21</span>
             </button>
           </div>
           <button type="button" onclick="openAboutSystemPage()" class="text-[clamp(8.5px,2.65vw,11px)] sm:text-xs text-amber-300 hover:text-amber-200 font-semibold tracking-normal mt-0.5 transition inline-flex items-center gap-1 cursor-pointer group text-right active:scale-95 whitespace-nowrap max-w-full" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);" title="درباره سامانه و شناسنامه نرم‌افزار (کلیک کنید)">
@@ -3863,7 +3942,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">نگارش پروژه:</span>
-            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.19</span>
+            <span id="aboutModalVersionBadge" class="font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/30">v3.3.21</span>
           </div>
           <button type="button" onclick="checkAppUpdate(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition cursor-pointer shadow">
             <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -4016,16 +4095,75 @@
   <!-- حفظ سازگاری با توابع قدیمی -->
   <div id="iosInstallModal" class="hidden"></div>
 
-  <!-- کادر هایلایت سبز پیام «گزارش ثبت شد» (فعال در حالت آنلاین و آفلاین برای همه فعالیت‌ها) -->
-  <div id="reportSavedBannerOverlay" onclick="hideReportSavedBanner()" class="hidden fixed inset-0 z-[1200] flex items-center justify-center p-4 bg-black/35 backdrop-blur-[2px] cursor-pointer transition-opacity duration-300 opacity-0" role="status" aria-live="assertive">
-    <div class="max-w-md w-full bg-emerald-100 border-[3px] border-emerald-500 ring-4 ring-emerald-400/50 rounded-3xl px-8 py-7 shadow-2xl shadow-emerald-500/40 flex flex-col items-center justify-center gap-3 text-center transform transition-transform duration-300 scale-95" id="reportSavedBannerBox">
-      <div class="w-16 h-16 rounded-full bg-emerald-500 border-4 border-emerald-200 flex items-center justify-center shadow-lg shadow-emerald-500/40">
-        <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
-        </svg>
+  <!-- کادر هایلایت سبز پیام «گزارش ثبت شد» همراه با انیمیشن دست و مهر (فعال در حالت آنلاین و آفلاین برای همه فعالیت‌ها) -->
+  <div id="reportSavedBannerOverlay" onclick="hideReportSavedBanner()" class="hidden fixed inset-0 z-[1200] flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px] cursor-pointer transition-opacity duration-300 opacity-0" role="status" aria-live="assertive">
+    <div class="relative max-w-md w-full flex items-center justify-center">
+      <!-- دست و مهر تایید که روی کادر کوبیده شده و سپس کنار می‌رود -->
+      <div class="pointer-events-none absolute -top-20 sm:-top-24 left-1/2 -translate-x-1/2 z-20">
+        <div id="reportStampHandWrap" class="stamp-hand-wrap w-44 h-44 sm:w-52 sm:h-52 drop-shadow-2xl">
+          <svg viewBox="0 0 240 220" class="w-full h-full overflow-visible" aria-hidden="true">
+            <defs>
+              <linearGradient id="stampHandleWood" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#78350f"/>
+                <stop offset="45%" stop-color="#d97706"/>
+                <stop offset="100%" stop-color="#92400e"/>
+              </linearGradient>
+              <linearGradient id="stampSkinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f8d2b8"/>
+                <stop offset="100%" stop-color="#dfa27b"/>
+              </linearGradient>
+              <linearGradient id="stampSleeveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#1e293b"/>
+                <stop offset="100%" stop-color="#0f172a"/>
+              </linearGradient>
+            </defs>
+
+            <!-- کف لاستیکی جوهرآغشته مهر -->
+            <rect x="46" y="182" width="114" height="11" rx="3" fill="#059669" stroke="#064e3b" stroke-width="2"/>
+            <!-- بدنه فلزی/چوبی پایه مهر -->
+            <rect x="40" y="158" width="126" height="26" rx="7" fill="#1e293b" stroke="#0f172a" stroke-width="2.5"/>
+            <rect x="46" y="164" width="114" height="5" rx="2" fill="#f59e0b" opacity="0.85"/>
+            <!-- پایه اتصال دسته -->
+            <rect x="76" y="148" width="54" height="12" rx="4" fill="#94a3b8" stroke="#334155" stroke-width="2"/>
+
+            <!-- دسته مهر -->
+            <path d="M88,150 C88,132 90,110 85,90 C81,74 86,62 103,62 C120,62 125,74 121,90 C116,110 118,132 118,150 Z" fill="url(#stampHandleWood)" stroke="#451a03" stroke-width="2.5"/>
+
+            <!-- آستین لباس کار و مچ بند -->
+            <path d="M148,46 L232,-10 L256,36 L174,94 Z" fill="url(#stampSleeveGrad)" stroke="#020617" stroke-width="2.5"/>
+            <path d="M144,44 L176,94 L166,101 L134,51 Z" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+            <rect x="160" y="42" width="9" height="44" rx="3" transform="rotate(-33 164 64)" fill="#f59e0b"/>
+
+            <!-- کف و پشت دست -->
+            <path d="M104,54 C128,42 158,48 170,74 C178,92 170,118 148,128 C132,135 112,131 102,118 Z" fill="url(#stampSkinGrad)" stroke="#7c4a2d" stroke-width="2.5" stroke-linejoin="round"/>
+
+            <!-- انگشتان پیچیده شده دور دسته مهر -->
+            <path d="M84,68 C74,69 73,82 84,84 L118,84 C124,84 124,69 116,68 Z" fill="url(#stampSkinGrad)" stroke="#7c4a2d" stroke-width="2.2"/>
+            <path d="M81,84 C71,85 70,98 82,100 L118,100 C124,100 124,85 116,84 Z" fill="url(#stampSkinGrad)" stroke="#7c4a2d" stroke-width="2.2"/>
+            <path d="M84,100 C75,101 74,114 85,115 L117,115 C123,115 123,101 115,100 Z" fill="url(#stampSkinGrad)" stroke="#7c4a2d" stroke-width="2.2"/>
+
+            <!-- انگشت شست در سمت راست/جلوی دسته -->
+            <path d="M112,112 C126,108 134,122 124,132 C114,140 94,135 90,124 C88,118 96,115 112,112 Z" fill="url(#stampSkinGrad)" stroke="#7c4a2d" stroke-width="2.2"/>
+          </svg>
+        </div>
       </div>
-      <div class="text-2xl sm:text-4xl font-black text-emerald-700 tracking-tight leading-snug">
-        گزارش ثبت شد
+
+      <!-- کادر اصلی هایلایت سبز -->
+      <div class="relative max-w-md w-full bg-emerald-100 border-[3px] border-emerald-500 ring-4 ring-emerald-400/50 rounded-3xl px-8 py-7 shadow-2xl shadow-emerald-500/40 flex flex-col items-center justify-center gap-3 text-center transform transition-transform duration-300 scale-95 overflow-hidden" id="reportSavedBannerBox">
+        <!-- موج ضربه مهر -->
+        <div id="stampImpactRipple" class="pointer-events-none absolute top-1/2 left-1/2 w-24 h-24 rounded-full border-4 border-emerald-500/80 opacity-0"></div>
+
+        <!-- محتوای «گزارش ثبت شد» به ترتیب قبل که پس از کوبیده شدن مهر و کنار رفتن دست آشکار می‌شود -->
+        <div id="reportSavedStampContent" class="flex flex-col items-center justify-center gap-3 transition-all duration-300 opacity-0 scale-125">
+          <div class="w-16 h-16 rounded-full bg-emerald-500 border-4 border-emerald-200 flex items-center justify-center shadow-lg shadow-emerald-500/40">
+            <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+            </svg>
+          </div>
+          <div class="text-2xl sm:text-4xl font-black text-emerald-700 tracking-tight leading-snug">
+            گزارش ثبت شد
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -4217,6 +4355,6 @@
   <!-- بارگذاری اطلاعات اولیه پرسنل از فایل استخراج‌شده از اکسل -->
   <script src="personnel-data.js?v=3"></script>
   <!-- بارگذاری هسته منطق و عملیات مرکزی سیستم -->
-  <script src="app.js?v=3.3.19"></script>
+  <script src="app.js?v=3.3.21"></script>
 </body>
 </html>

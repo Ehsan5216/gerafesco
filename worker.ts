@@ -41,7 +41,7 @@ interface AdminSession {
   permissions: AdminPermissions;
 }
 
-const APP_VERSION = '3.3.17';
+const APP_VERSION = '3.3.21';
 const ORG_STRUCTURE_VERSION = 'v3_telecom_tech_workshops';
 
 const DEFAULT_SUPERVISIONS = [
@@ -866,7 +866,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     // خواندن لیست انبارک‌های تعریف‌شده از ساختار سازمانی جهت تشخیص دقیق انبارک‌ها
     const orgRow = await db
       .prepare('SELECT units_json FROM org_structure WHERE id = ? LIMIT 1')
-      .bind('default')
+      .bind('main')
       .first<{ units_json: string }>();
     const orgUnits = safeParseJson<Array<{ name?: string; supervision?: string; warehouseAssetId?: string }>>(
       orgRow?.units_json,
