@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.21';
+var APP_VERSION = '3.3.22';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -5601,7 +5601,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.21 called');
+  console.log('resetGraphForm v3.3.22 called');
   
   const safeSet = (id, val) => {
     try {
@@ -10713,53 +10713,104 @@ function playStampImpactSound() {
     }
     const now = ctx.currentTime;
 
-    // ۱. صدای ضربه سنگین مهر روی میز (Low Thump)
+    // کمپرسور و تقویت‌کننده خروجی برای صدای کوبش بلند، پرحجم و شفاف بدون دیستورشن
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(-12, now);
+    compressor.knee.setValueAtTime(16, now);
+    compressor.ratio.setValueAtTime(8, now);
+    compressor.attack.setValueAtTime(0.002, now);
+    compressor.release.setValueAtTime(0.18, now);
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(1.85, now);
+    masterGain.connect(compressor);
+    compressor.connect(ctx.destination);
+
+    // ۱. بیس کوبنده و عمیق ضربه مهر روی میز (Heavy Sub-Bass Slam)
+    const subOsc = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subOsc.type = 'sine';
+    subOsc.frequency.setValueAtTime(145, now);
+    subOsc.frequency.exponentialRampToValueAtTime(30, now + 0.25);
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(1.0, now + 0.004);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    subOsc.connect(subGain);
+    subGain.connect(masterGain);
+    subOsc.start(now);
+    subOsc.stop(now + 0.29);
+
+    // ۲. ضربه کوبنده میانی (Punchy Thump)
     const thumpOsc = ctx.createOscillator();
     const thumpGain = ctx.createGain();
     thumpOsc.type = 'triangle';
-    thumpOsc.frequency.setValueAtTime(160, now);
-    thumpOsc.frequency.exponentialRampToValueAtTime(38, now + 0.13);
+    thumpOsc.frequency.setValueAtTime(260, now);
+    thumpOsc.frequency.exponentialRampToValueAtTime(48, now + 0.16);
     thumpGain.gain.setValueAtTime(0.001, now);
-    thumpGain.gain.linearRampToValueAtTime(0.65, now + 0.005);
-    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    thumpGain.gain.linearRampToValueAtTime(0.95, now + 0.004);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     thumpOsc.connect(thumpGain);
-    thumpGain.connect(ctx.destination);
+    thumpGain.connect(masterGain);
     thumpOsc.start(now);
-    thumpOsc.stop(now + 0.17);
+    thumpOsc.stop(now + 0.19);
 
-    // ۲. تقه چوب/پلاستیک بدنه مهر (Sharp Wood Knock)
+    // ۳. صدای تقه محکم چوب و بدنه مهر (Sharp Mechanical Clack)
     const knockOsc = ctx.createOscillator();
+    const knockFilter = ctx.createBiquadFilter();
     const knockGain = ctx.createGain();
-    knockOsc.type = 'sine';
-    knockOsc.frequency.setValueAtTime(440, now);
-    knockOsc.frequency.exponentialRampToValueAtTime(115, now + 0.045);
-    knockGain.gain.setValueAtTime(0.32, now);
-    knockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-    knockOsc.connect(knockGain);
-    knockGain.connect(ctx.destination);
+    knockOsc.type = 'sawtooth';
+    knockOsc.frequency.setValueAtTime(680, now);
+    knockOsc.frequency.exponentialRampToValueAtTime(125, now + 0.06);
+    knockFilter.type = 'lowpass';
+    knockFilter.frequency.setValueAtTime(1950, now);
+    knockGain.gain.setValueAtTime(0.7, now);
+    knockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    knockOsc.connect(knockFilter);
+    knockFilter.connect(knockGain);
+    knockGain.connect(masterGain);
     knockOsc.start(now);
-    knockOsc.stop(now + 0.06);
+    knockOsc.stop(now + 0.075);
 
-    // ۳. ضربه لاستیک جوهر روی کاغذ (Crisp Paper Slap)
-    const bufferSize = Math.floor(ctx.sampleRate * 0.085);
+    // ۴. ضربه پهن لاستیک جوهرآغشته روی کاغذ (Crisp Loud Paper Slap)
+    const bufferSize = Math.floor(ctx.sampleRate * 0.13);
     const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.018));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.024));
     }
     const noiseSrc = ctx.createBufferSource();
     noiseSrc.buffer = noiseBuffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(950, now);
-    filter.Q.setValueAtTime(1.25, now);
+    const slapFilter = ctx.createBiquadFilter();
+    slapFilter.type = 'bandpass';
+    slapFilter.frequency.setValueAtTime(1150, now);
+    slapFilter.Q.setValueAtTime(1.1, now);
     const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.55, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-    noiseSrc.connect(filter);
-    filter.connect(noiseGain);
-    noiseGain.connect(ctx.destination);
+    noiseGain.gain.setValueAtTime(0.95, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    noiseSrc.connect(slapFilter);
+    slapFilter.connect(noiseGain);
+    noiseGain.connect(masterGain);
     noiseSrc.start(now);
+
+    // ۵. رزونانس و لرزش میز پس از ضربه (Desk Resonance Rumble)
+    const rumbleSize = Math.floor(ctx.sampleRate * 0.24);
+    const rumbleBuffer = ctx.createBuffer(1, rumbleSize, ctx.sampleRate);
+    const rumbleData = rumbleBuffer.getChannelData(0);
+    for (let i = 0; i < rumbleSize; i++) {
+      rumbleData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.065));
+    }
+    const rumbleSrc = ctx.createBufferSource();
+    rumbleSrc.buffer = rumbleBuffer;
+    const rumbleFilter = ctx.createBiquadFilter();
+    rumbleFilter.type = 'lowpass';
+    rumbleFilter.frequency.setValueAtTime(210, now + 0.02);
+    const rumbleGain = ctx.createGain();
+    rumbleGain.gain.setValueAtTime(0.45, now + 0.02);
+    rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    rumbleSrc.connect(rumbleFilter);
+    rumbleFilter.connect(rumbleGain);
+    rumbleGain.connect(masterGain);
+    rumbleSrc.start(now + 0.02);
   } catch (e) {}
 }
 
@@ -10778,22 +10829,28 @@ function clearReportSavedTimers() {
 function hideReportSavedBanner() {
   clearReportSavedTimers();
   const overlay = document.getElementById('reportSavedBannerOverlay');
+  const stage = document.getElementById('reportSavedStageWrap');
   const box = document.getElementById('reportSavedBannerBox');
   const hand = document.getElementById('reportStampHandWrap');
+  const shadow = document.getElementById('stampContactShadow');
   const ripple = document.getElementById('stampImpactRipple');
+  const ripple2 = document.getElementById('stampSecondaryRipple');
   const content = document.getElementById('reportSavedStampContent');
   if (!overlay) return;
   overlay.classList.add('opacity-0');
+  if (stage) stage.classList.remove('stamp-stage-jolt');
   if (hand) hand.classList.remove('stamp-hand-active');
+  if (shadow) shadow.classList.remove('stamp-shadow-active');
   if (ripple) ripple.classList.remove('stamp-ripple-burst');
+  if (ripple2) ripple2.classList.remove('stamp-ripple-burst-slow');
   if (box) {
-    box.classList.remove('scale-100', 'stamp-box-shake');
+    box.classList.remove('scale-100', 'stamp-box-shake-3s');
     box.classList.add('scale-95');
   }
   _reportSavedBannerHideTimer = setTimeout(() => {
     overlay.classList.add('hidden');
     if (content) {
-      content.classList.remove('opacity-100', 'scale-100');
+      content.classList.remove('opacity-100', 'scale-100', 'stamp-ink-reveal');
       content.classList.add('opacity-0', 'scale-125');
     }
     _reportSavedBannerHideTimer = null;
@@ -10802,22 +10859,28 @@ function hideReportSavedBanner() {
 
 function showReportSavedBanner() {
   const overlay = document.getElementById('reportSavedBannerOverlay');
+  const stage = document.getElementById('reportSavedStageWrap');
   const box = document.getElementById('reportSavedBannerBox');
   const hand = document.getElementById('reportStampHandWrap');
+  const shadow = document.getElementById('stampContactShadow');
   const ripple = document.getElementById('stampImpactRipple');
+  const ripple2 = document.getElementById('stampSecondaryRipple');
   const content = document.getElementById('reportSavedStampContent');
   if (!overlay) return;
 
   clearReportSavedTimers();
 
+  if (stage) stage.classList.remove('stamp-stage-jolt');
   if (hand) hand.classList.remove('stamp-hand-active');
+  if (shadow) shadow.classList.remove('stamp-shadow-active');
   if (ripple) ripple.classList.remove('stamp-ripple-burst');
+  if (ripple2) ripple2.classList.remove('stamp-ripple-burst-slow');
   if (box) {
-    box.classList.remove('stamp-box-shake', 'scale-100');
+    box.classList.remove('stamp-box-shake-3s', 'scale-100');
     box.classList.add('scale-95');
   }
   if (content) {
-    content.classList.remove('opacity-100', 'scale-100');
+    content.classList.remove('opacity-100', 'scale-100', 'stamp-ink-reveal');
     content.classList.add('opacity-0', 'scale-125');
   }
 
@@ -10834,37 +10897,51 @@ function showReportSavedBanner() {
       void hand.offsetWidth;
       hand.classList.add('stamp-hand-active');
     }
+    if (shadow) {
+      void shadow.offsetWidth;
+      shadow.classList.add('stamp-shadow-active');
+    }
   });
 
-  // لحظه کوبیده شدن مهر روی کادر (همراه با صدا، لرزش صفحه/کادر و ویبره گوشی)
+  // لحظه کوبیده شدن مهر بزرگ از پایین صفحه (~285ms): صدای بلند + لرزش ۳ ثانیه‌ای + ویبره ممتد
   _stampImpactTimer = setTimeout(() => {
     playStampImpactSound();
     if (navigator.vibrate) {
-      try { navigator.vibrate([55, 25, 30]); } catch (e) {}
+      try {
+        navigator.vibrate([200, 60, 180, 60, 170, 60, 160, 60, 150, 60, 140, 60, 130, 60, 120]);
+      } catch (e) {}
+    }
+    if (stage) {
+      void stage.offsetWidth;
+      stage.classList.add('stamp-stage-jolt');
     }
     if (box) {
       void box.offsetWidth;
-      box.classList.add('stamp-box-shake');
+      box.classList.add('stamp-box-shake-3s');
     }
     if (ripple) {
       void ripple.offsetWidth;
       ripple.classList.add('stamp-ripple-burst');
     }
+    if (ripple2) {
+      void ripple2.offsetWidth;
+      ripple2.classList.add('stamp-ripple-burst-slow');
+    }
     _stampImpactTimer = null;
-  }, 270);
+  }, 285);
 
-  // لحظه کنار رفتن دست و مهر و آشکار شدن عبارت «گزارش ثبت شد» به ترتیب قبل
+  // پس از ۳ ثانیه نگه داشتن و لرزش مهر در محل (285ms + 3000ms = 3285ms)، مهر برداشته شده و «گزارش ثبت شد» نمایان می‌شود
   _stampRevealTimer = setTimeout(() => {
     if (content) {
       content.classList.remove('opacity-0', 'scale-125');
-      content.classList.add('opacity-100', 'scale-100');
+      content.classList.add('opacity-100', 'scale-100', 'stamp-ink-reveal');
     }
     _stampRevealTimer = null;
-  }, 470);
+  }, 3320);
 
   _reportSavedBannerTimer = setTimeout(() => {
     hideReportSavedBanner();
-  }, 3600);
+  }, 6300);
 }
 
 function openModal(id) {
