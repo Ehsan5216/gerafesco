@@ -41,7 +41,7 @@ interface AdminSession {
   permissions: AdminPermissions;
 }
 
-const APP_VERSION = '3.3.24';
+const APP_VERSION = '3.3.25';
 const ORG_STRUCTURE_VERSION = 'v3_telecom_tech_workshops';
 
 const DEFAULT_SUPERVISIONS = [

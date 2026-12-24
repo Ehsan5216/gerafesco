@@ -4,7 +4,7 @@
  */
 
 // نسخه رسمی و سراسری پروژه - پس از هر بار تغییرات، این نسخه تغییر می‌یابد تا برنامه‌های نصب‌شده قدیمی بروزرسانی شوند
-var APP_VERSION = '3.3.24';
+var APP_VERSION = '3.3.25';
 window.APP_VERSION = APP_VERSION;
 
 // ==========================================
@@ -5601,7 +5601,7 @@ async function handleGraphFormSubmit(e) {
 }
 
 function resetGraphForm() {
-  console.log('resetGraphForm v3.3.24 called');
+  console.log('resetGraphForm v3.3.25 called');
   
   const safeSet = (id, val) => {
     try {
@@ -8348,30 +8348,12 @@ function buildExpandedReportRowsForRecord(r) {
         asmActivityFull = `${asmActivityFull} به زمان: ${asmDurationValue} (${asmDurationMethod})`;
       }
 
-      // سطر اول: انتقال از انبارک بخش (بدون زمان)
-      expanded.push({
-        ...baseRow,
-        asett: whDisplay,
-        asettEntries: [{ full: whDisplay, short: whShort }],
-        asettDesc: whDesc,
-        asettDescList: [whDesc],
-        asettWithDesc: `${whDisplay} - ${whDesc}`,
-        rebuildable: 'کسر از انبارک',
-        rebuildableEntries: [{ code: 'کسر از انبارک', desc: whDesc }],
-        rebuildableWithDesc: 'کسر از انبارک',
-        transferInfo: 'انتقال از انبارک بخش',
-        activityFull: asmActivityWithoutTime,
-        durationValue: '---',
-        durationMethod: '---',
-        durationWithMethod: '---',
-      });
-
       const resolvedField = resolveFullAssetInfo(t.fieldAsettRaw, [t.assembledReb]);
       const fieldDisplay = resolvedField.full || t.fieldAsettRaw || '---';
       const fieldDesc = findAssetDescriptionByAsett(fieldDisplay) || t.fieldDescHint || '';
       const fieldDescList = fieldDesc ? [fieldDesc] : [];
 
-      // سطر دوم: مونتاژ تجهیز (دارای مدت زمان ثبت‌شده کامل)
+      // سطر اول: مونتاژ تجهیز (دارای مدت زمان ثبت‌شده کامل)
       expanded.push({
         ...baseRow,
         asett: fieldDisplay,
@@ -8387,6 +8369,24 @@ function buildExpandedReportRowsForRecord(r) {
         durationValue: asmDurationValue,
         durationMethod: asmDurationMethod,
         durationWithMethod: asmDurationWithMethod,
+      });
+
+      // سطر دوم: انتقال از انبارک بخش (بدون زمان)
+      expanded.push({
+        ...baseRow,
+        asett: whDisplay,
+        asettEntries: [{ full: whDisplay, short: whShort }],
+        asettDesc: whDesc,
+        asettDescList: [whDesc],
+        asettWithDesc: `${whDisplay} - ${whDesc}`,
+        rebuildable: 'کسر از انبارک',
+        rebuildableEntries: [{ code: 'کسر از انبارک', desc: whDesc }],
+        rebuildableWithDesc: 'کسر از انبارک',
+        transferInfo: 'انتقال از انبارک بخش',
+        activityFull: asmActivityWithoutTime,
+        durationValue: '---',
+        durationMethod: '---',
+        durationWithMethod: '---',
       });
       return;
     }
